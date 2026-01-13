@@ -18,7 +18,7 @@ const openai = new OpenAI({
 const bot = new TelegramBot(token, { polling: true });
 
 const adminModes = new Map<number, boolean>();
-const awaitingBusinessInfo = new Map<number, boolean>();
+const awaitingBusinessInfo = new Map<number, 'append' | 'replace' | null>();
 
 console.log("Bot is starting with Business Info capability...");
 
@@ -61,16 +61,60 @@ bot.on('message', async (msg) => {
   }
 
   if (text === "Biznes ma'lumotlarini kiritish" && isAdmin) {
-    awaitingBusinessInfo.set(chatId, true);
-    await bot.sendMessage(chatId, "Iltimos, biznes ma'lumotlarini yuboring. Bu ma'lumotlar botning javoblariga asos bo'ladi.");
+    const opts = {
+      reply_markup: {
+        keyboard: [
+          [{ text: "Yangi ma'lumot qo'shish" }],
+          [{ text: "Eskisini o'chirib, yangi kiritish" }],
+          [{ text: "Orqaga" }]
+        ],
+        resize_keyboard: true
+      }
+    };
+    await bot.sendMessage(chatId, "Qanday usulda ma'lumot qo'shmoqchisiz?", opts);
+    return;
+  }
+
+  if (text === "Yangi ma'lumot qo'shish" && isAdmin) {
+    awaitingBusinessInfo.set(chatId, 'append');
+    await bot.sendMessage(chatId, "Iltimos, qo'shiladigan yangi ma'lumotni yuboring.");
+    return;
+  }
+
+  if (text === "Eskisini o'chirib, yangi kiritish" && isAdmin) {
+    awaitingBusinessInfo.set(chatId, 'replace');
+    await bot.sendMessage(chatId, "Iltimos, butunlay yangi ma'lumotni yuboring (eskisi o'chiriladi).");
+    return;
+  }
+
+  if (text === "Orqaga" && isAdmin) {
+    awaitingBusinessInfo.delete(chatId);
+    const opts = {
+      reply_markup: {
+        keyboard: [
+          [{ text: "Biznes ma'lumotlarini kiritish" }],
+          [{ text: "Foydalanuvchi rejimiga o'tish" }]
+        ],
+        resize_keyboard: true
+      }
+    };
+    await bot.sendMessage(chatId, "Asosiy admin menyusi.", opts);
     return;
   }
 
   // Biznes ma'lumotlarini saqlash
-  if (isAdmin && awaitingBusinessInfo.get(chatId)) {
-    await storage.updateBusinessInfo(text);
+  const currentAwaitingMode = awaitingBusinessInfo.get(chatId);
+  if (isAdmin && currentAwaitingMode) {
+    if (currentAwaitingMode === 'append') {
+      const existingInfo = await storage.getBusinessInfo();
+      const newContent = existingInfo ? `${existingInfo.content}\n${text}` : text;
+      await storage.updateBusinessInfo(newContent);
+      await bot.sendMessage(chatId, "Yangi ma'lumot muvaffaqiyatli qo'shildi.");
+    } else {
+      await storage.updateBusinessInfo(text);
+      await bot.sendMessage(chatId, "Eski ma'lumotlar o'chirildi va yangisi saqlandi.");
+    }
     awaitingBusinessInfo.delete(chatId);
-    await bot.sendMessage(chatId, "Biznes ma'lumotlari muvaffaqiyatli saqlandi.");
     return;
   }
 
@@ -83,7 +127,7 @@ bot.on('message', async (msg) => {
 
   // Admin rejimida boshqa xabarlar
   if (isAdmin && adminModes.get(chatId)) {
-    await bot.sendMessage(chatId, "Admin rejimi faol. Ma'lumot kiritish uchun tegishli tugmani bosing.");
+    await bot.sendMessage(chatId, "Admin rejimi faol. Ma'lumot kiritish uchun tugmalardan foydalaning.");
     return;
   }
 
