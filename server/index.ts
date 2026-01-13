@@ -1,98 +1,64 @@
-import express, { type Request, Response, NextFunction } from "express";
-import { registerRoutes } from "./routes";
-import { serveStatic } from "./static";
-import { createServer } from "http";
+import TelegramBot from 'node-telegram-bot-api';
+import OpenAI from 'openai';
+import { storage } from './storage';
 
-const app = express();
-const httpServer = createServer(app);
+// Replit AI integration env vars are auto-set:
+// AI_INTEGRATIONS_OPENAI_API_KEY
+// AI_INTEGRATIONS_OPENAI_BASE_URL
 
-declare module "http" {
-  interface IncomingMessage {
-    rawBody: unknown;
-  }
+const token = process.env.TELEGRAM_TOKEN;
+
+if (!token) {
+  console.error("TELEGRAM_TOKEN is missing! Please provide it as a secret.");
+  process.exit(1);
 }
 
-app.use(
-  express.json({
-    verify: (req, _res, buf) => {
-      req.rawBody = buf;
-    },
-  }),
-);
-
-app.use(express.urlencoded({ extended: false }));
-
-export function log(message: string, source = "express") {
-  const formattedTime = new Date().toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true,
-  });
-
-  console.log(`${formattedTime} [${source}] ${message}`);
-}
-
-app.use((req, res, next) => {
-  const start = Date.now();
-  const path = req.path;
-  let capturedJsonResponse: Record<string, any> | undefined = undefined;
-
-  const originalResJson = res.json;
-  res.json = function (bodyJson, ...args) {
-    capturedJsonResponse = bodyJson;
-    return originalResJson.apply(res, [bodyJson, ...args]);
-  };
-
-  res.on("finish", () => {
-    const duration = Date.now() - start;
-    if (path.startsWith("/api")) {
-      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
-      }
-
-      log(logLine);
-    }
-  });
-
-  next();
+const openai = new OpenAI({
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
-(async () => {
-  await registerRoutes(httpServer, app);
+const bot = new TelegramBot(token, { polling: true });
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+console.log("Bot is starting with Replit AI Integration...");
 
-    res.status(status).json({ message });
-    throw err;
+bot.on('message', async (msg) => {
+  const chatId = msg.chat.id;
+  const text = msg.text;
+
+  if (!text) return;
+
+  // Log user message
+  await storage.createChatLog({
+    chatId: chatId.toString(),
+    role: 'user',
+    content: text
   });
 
-  // importantly only setup vite in development and after
-  // setting up all the other routes so the catch-all route
-  // doesn't interfere with the other routes
-  if (process.env.NODE_ENV === "production") {
-    serveStatic(app);
-  } else {
-    const { setupVite } = await import("./vite");
-    await setupVite(httpServer, app);
-  }
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        { role: "system", content: "Siz bizneslar uchun yordamchi botsiz. O'zbek tilida javob bering." },
+        { role: "user", content: text }
+      ],
+    });
 
-  // ALWAYS serve the app on the port specified in the environment variable PORT
-  // Other ports are firewalled. Default to 5000 if not specified.
-  // this serves both the API and the client.
-  // It is the only port that is not firewalled.
-  const port = parseInt(process.env.PORT || "5000", 10);
-  httpServer.listen(
-    {
-      port,
-      host: "0.0.0.0",
-      reusePort: true,
-    },
-    () => {
-      log(`serving on port ${port}`);
-    },
-  );
-})();
+    const reply = response.choices[0]?.message?.content || "Kechirasiz, javob olishda xatolik yuz berdi.";
+    
+    await bot.sendMessage(chatId, reply);
+
+    // Log assistant message
+    await storage.createChatLog({
+      chatId: chatId.toString(),
+      role: 'assistant',
+      content: reply
+    });
+
+  } catch (error: any) {
+    console.error("AI Error:", error);
+    await bot.sendMessage(chatId, "Hozirda xizmatda vaqtincha uzilish bor. Iltimos, keyinroq urinib ko'ring.");
+  }
+});
+
+bot.on('polling_error', (err) => console.error("Telegram Polling Error:", err));
