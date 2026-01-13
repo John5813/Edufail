@@ -6,7 +6,7 @@ const token = process.env.TELEGRAM_TOKEN;
 const adminId = process.env.ADMIN_TELEGRAM_ID;
 
 if (!token) {
-  console.error("TELEGRAM_TOKEN is missing! Please provide it as a secret.");
+  console.error("TELEGRAM_TOKEN is missing!");
   process.exit(1);
 }
 
@@ -20,7 +20,7 @@ const bot = new TelegramBot(token, { polling: true });
 const adminModes = new Map<number, boolean>();
 const awaitingBusinessInfo = new Map<number, 'append' | 'replace' | null>();
 
-console.log("Bot is starting with Business Info capability...");
+console.log("Bot is starting with Sales & Analytics capabilities...");
 
 bot.on('message', async (msg) => {
   const chatId = msg.chat.id;
@@ -31,7 +31,7 @@ bot.on('message', async (msg) => {
 
   const isAdmin = userId?.toString() === adminId;
 
-  // Admin buyruqlari
+  // Admin Commands
   if (text === '/admin') {
     if (isAdmin) {
       adminModes.set(chatId, true);
@@ -39,6 +39,7 @@ bot.on('message', async (msg) => {
         reply_markup: {
           keyboard: [
             [{ text: "Biznes ma'lumotlarini kiritish" }],
+            [{ text: "Mijozlar tahlili" }],
             [{ text: "Foydalanuvchi rejimiga o'tish" }]
           ],
           resize_keyboard: true
@@ -57,6 +58,29 @@ bot.on('message', async (msg) => {
     await bot.sendMessage(chatId, "Foydalanuvchi rejimiga qaytdingiz.", {
       reply_markup: { remove_keyboard: true }
     });
+    return;
+  }
+
+  // Admin Customer Analytics
+  if (text === "Mijozlar tahlili" && isAdmin) {
+    const allData = await storage.getAllCustomerData();
+    if (allData.length === 0) {
+      await bot.sendMessage(chatId, "Hozircha mijozlar haqida ma'lumot yo'q.");
+      return;
+    }
+
+    const analysisPrompt = `Quyidagi mijozlar ro'yxatidan foydalanib, biznes egasiga qisqacha tahlil tayyorlang. Ularni nima qiynayapti? Eng ko'p so'ralayotgan narsalar nima? 
+    Ro'yxat: ${JSON.stringify(allData)}`;
+
+    try {
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: analysisPrompt }],
+      });
+      await bot.sendMessage(chatId, response.choices[0]?.message?.content || "Tahlil qilishda xatolik.");
+    } catch (e) {
+      await bot.sendMessage(chatId, "AI tahlilida xatolik yuz berdi.");
+    }
     return;
   }
 
@@ -83,7 +107,7 @@ bot.on('message', async (msg) => {
 
   if (text === "Eskisini o'chirib, yangi kiritish" && isAdmin) {
     awaitingBusinessInfo.set(chatId, 'replace');
-    await bot.sendMessage(chatId, "Iltimos, butunlay yangi ma'lumotni yuboring (eskisi o'chiriladi).");
+    await bot.sendMessage(chatId, "Iltimos, butunlay yangi ma'lumotni yuboring.");
     return;
   }
 
@@ -93,6 +117,7 @@ bot.on('message', async (msg) => {
       reply_markup: {
         keyboard: [
           [{ text: "Biznes ma'lumotlarini kiritish" }],
+          [{ text: "Mijozlar tahlili" }],
           [{ text: "Foydalanuvchi rejimiga o'tish" }]
         ],
         resize_keyboard: true
@@ -102,66 +127,79 @@ bot.on('message', async (msg) => {
     return;
   }
 
-  // Biznes ma'lumotlarini saqlash
+  // Save Business Info
   const currentAwaitingMode = awaitingBusinessInfo.get(chatId);
   if (isAdmin && currentAwaitingMode) {
     if (currentAwaitingMode === 'append') {
       const existingInfo = await storage.getBusinessInfo();
       const newContent = existingInfo ? `${existingInfo.content}\n${text}` : text;
       await storage.updateBusinessInfo(newContent);
-      await bot.sendMessage(chatId, "Yangi ma'lumot muvaffaqiyatli qo'shildi.");
+      await bot.sendMessage(chatId, "Ma'lumot qo'shildi.");
     } else {
       await storage.updateBusinessInfo(text);
-      await bot.sendMessage(chatId, "Eski ma'lumotlar o'chirildi va yangisi saqlandi.");
+      await bot.sendMessage(chatId, "Ma'lumot yangilandi.");
     }
     awaitingBusinessInfo.delete(chatId);
     return;
   }
 
-  // Log message
-  await storage.createChatLog({
-    chatId: chatId.toString(),
-    role: 'user',
-    content: text
-  });
+  // User Mode (Sales AI)
+  await storage.createChatLog({ chatId: chatId.toString(), role: 'user', content: text });
 
-  // Admin rejimida boshqa xabarlar
   if (isAdmin && adminModes.get(chatId)) {
-    await bot.sendMessage(chatId, "Admin rejimi faol. Ma'lumot kiritish uchun tugmalardan foydalaning.");
+    // Admin can also ask for analytics directly in text
+    if (text.toLowerCase().includes("mijozlarni nima qiynayapti") || text.toLowerCase().includes("nima so'rayapti")) {
+      const allData = await storage.getAllCustomerData();
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: `Admin savoliga javob bering: ${text}. Mijozlar ma'lumoti: ${JSON.stringify(allData)}` }],
+      });
+      await bot.sendMessage(chatId, response.choices[0]?.message?.content || "Ma'lumot topilmadi.");
+      return;
+    }
+    await bot.sendMessage(chatId, "Admin rejimi faol. Tugmalardan foydalaning.");
     return;
   }
 
-  // Foydalanuvchi rejimi (Biznes konteksti bilan AI)
   try {
     const businessData = await storage.getBusinessInfo();
-    const context = businessData ? businessData.content : "Hozircha biznes haqida ma'lumot yo'q.";
+    const customerData = await storage.getCustomerData(chatId.toString());
+    const context = businessData ? businessData.content : "Biznes ma'lumoti yo'q.";
 
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
         { 
           role: "system", 
-          content: `Siz bizneslar uchun yordamchi botsiz. Faqat quyidagi biznes ma'lumotlari doirasida javob bering: "${context}". Agar savol ushbu ma'lumotlardan tashqari bo'lsa, "Keling ish mavzusidan chetlashmaymiz" deb javob bering va o'zbek tilida gapiring.` 
+          content: `Siz professional sotuvchisiz. Faqat ushbu biznes doirasida gapiring: "${context}". 
+          Vazifangiz: Mijoz bilan suhbat davomida uning ismini, qayerdanligini va uni nima qiynayotganini (muammosini) aniqlash va yordam berish.
+          Javobingiz oxirida JSON formatida (agar yangi ma'lumot bo'lsa) mana bunday belgi bilan ma'lumotni qaytaring: ###JSON{"name": "...", "location": "...", "pain_points": "..."}###.
+          Agar savol biznesdan tashqari bo'lsa: "Keling ish mavzusidan chetlashmaymiz" deb javob bering.` 
         },
         { role: "user", content: text }
       ],
     });
 
-    const reply = response.choices[0]?.message?.content || "Kechirasiz, xatolik yuz berdi.";
+    let reply = response.choices[0]?.message?.content || "";
+    
+    // Extract JSON for storage
+    const jsonMatch = reply.match(/###JSON({.*?})###/);
+    if (jsonMatch) {
+      try {
+        const extracted = JSON.parse(jsonMatch[1]);
+        await storage.updateCustomerData(chatId.toString(), extracted);
+        reply = reply.replace(/###JSON{.*?}/, "").trim(); // Clean up for user
+      } catch (e) {}
+    }
+
     await bot.sendMessage(chatId, reply);
+    await storage.createChatLog({ chatId: chatId.toString(), role: 'assistant', content: reply });
 
-    await storage.createChatLog({
-      chatId: chatId.toString(),
-      role: 'assistant',
-      content: reply
-    });
-
-  } catch (error: any) {
+  } catch (error) {
     console.error("AI Error:", error);
-    await bot.sendMessage(chatId, "Hozirda xizmatda vaqtincha uzilish bor.");
+    await bot.sendMessage(chatId, "Xatolik yuz berdi.");
   }
 });
 
-bot.on('polling_error', (err) => console.error("Telegram Polling Error:", err));
-
+bot.on('polling_error', (err) => console.error(err));
 export default bot;

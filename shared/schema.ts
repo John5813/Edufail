@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -16,6 +16,16 @@ export const businessInfo = pgTable("business_info", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const customerData = pgTable("customer_data", {
+  id: serial("id").primaryKey(),
+  chatId: text("chat_id").notNull().unique(),
+  name: text("name"),
+  location: text("location"),
+  painPoints: text("pain_points"), // Kalit so'zlarni saqlash uchun
+  summary: text("summary"), // AI tomonidan tayyorlangan qisqacha ma'lumot
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const insertChatLogSchema = createInsertSchema(chatLogs).omit({ id: true, timestamp: true });
 export type ChatLog = typeof chatLogs.$inferSelect;
 export type InsertChatLog = z.infer<typeof insertChatLogSchema>;
@@ -23,3 +33,7 @@ export type InsertChatLog = z.infer<typeof insertChatLogSchema>;
 export const insertBusinessInfoSchema = createInsertSchema(businessInfo).omit({ id: true, updatedAt: true });
 export type BusinessInfo = typeof businessInfo.$inferSelect;
 export type InsertBusinessInfo = z.infer<typeof insertBusinessInfoSchema>;
+
+export const insertCustomerDataSchema = createInsertSchema(customerData).omit({ id: true, updatedAt: true });
+export type CustomerData = typeof customerData.$inferSelect;
+export type InsertCustomerData = z.infer<typeof insertCustomerDataSchema>;
