@@ -17,10 +17,10 @@ const openai = new OpenAI({
 
 const bot = new TelegramBot(token, { polling: true });
 
-// Admin rejimini saqlash uchun (oddiy in-memory, bazaga ham qo'shish mumkin)
-const adminModes = new Map<number, boolean>(); 
+const adminModes = new Map<number, boolean>();
+const awaitingBusinessInfo = new Map<number, boolean>();
 
-console.log("Bot is starting with User/Admin modes...");
+console.log("Bot is starting with Business Info capability...");
 
 bot.on('message', async (msg) => {
   const chatId = msg.chat.id;
@@ -31,17 +31,20 @@ bot.on('message', async (msg) => {
 
   const isAdmin = userId?.toString() === adminId;
 
-  // Buyruqlarni tekshirish
+  // Admin buyruqlari
   if (text === '/admin') {
     if (isAdmin) {
       adminModes.set(chatId, true);
       const opts = {
         reply_markup: {
-          keyboard: [[{ text: "Foydalanuvchi rejimiga o'tish" }]],
+          keyboard: [
+            [{ text: "Biznes ma'lumotlarini kiritish" }],
+            [{ text: "Foydalanuvchi rejimiga o'tish" }]
+          ],
           resize_keyboard: true
         }
       };
-      await bot.sendMessage(chatId, "Admin rejimiga xush kelibsiz. Endi siz bot parametrlarini boshqarishingiz mumkin.", opts);
+      await bot.sendMessage(chatId, "Admin rejimiga xush kelibsiz.", opts);
     } else {
       await bot.sendMessage(chatId, "Kechirasiz, sizda adminlik huquqi yo'q.");
     }
@@ -50,9 +53,24 @@ bot.on('message', async (msg) => {
 
   if (text === "Foydalanuvchi rejimiga o'tish" && isAdmin) {
     adminModes.set(chatId, false);
+    awaitingBusinessInfo.delete(chatId);
     await bot.sendMessage(chatId, "Foydalanuvchi rejimiga qaytdingiz.", {
       reply_markup: { remove_keyboard: true }
     });
+    return;
+  }
+
+  if (text === "Biznes ma'lumotlarini kiritish" && isAdmin) {
+    awaitingBusinessInfo.set(chatId, true);
+    await bot.sendMessage(chatId, "Iltimos, biznes ma'lumotlarini yuboring. Bu ma'lumotlar botning javoblariga asos bo'ladi.");
+    return;
+  }
+
+  // Biznes ma'lumotlarini saqlash
+  if (isAdmin && awaitingBusinessInfo.get(chatId)) {
+    await storage.updateBusinessInfo(text);
+    awaitingBusinessInfo.delete(chatId);
+    await bot.sendMessage(chatId, "Biznes ma'lumotlari muvaffaqiyatli saqlandi.");
     return;
   }
 
@@ -63,23 +81,29 @@ bot.on('message', async (msg) => {
     content: text
   });
 
-  // Admin rejimida bo'lsa
+  // Admin rejimida boshqa xabarlar
   if (isAdmin && adminModes.get(chatId)) {
-    await bot.sendMessage(chatId, "Admin buyrug'i qabul qilindi (Hozircha faqat rejimlar ishlaydi).");
+    await bot.sendMessage(chatId, "Admin rejimi faol. Ma'lumot kiritish uchun tegishli tugmani bosing.");
     return;
   }
 
-  // Oddiy foydalanuvchi rejimi (AI bilan suhbat)
+  // Foydalanuvchi rejimi (Biznes konteksti bilan AI)
   try {
+    const businessData = await storage.getBusinessInfo();
+    const context = businessData ? businessData.content : "Hozircha biznes haqida ma'lumot yo'q.";
+
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
-        { role: "system", content: "Siz bizneslar uchun yordamchi botsiz. O'zbek tilida javob bering." },
+        { 
+          role: "system", 
+          content: `Siz bizneslar uchun yordamchi botsiz. Faqat quyidagi biznes ma'lumotlari doirasida javob bering: "${context}". Agar savol ushbu ma'lumotlardan tashqari bo'lsa, "Keling ish mavzusidan chetlashmaymiz" deb javob bering va o'zbek tilida gapiring.` 
+        },
         { role: "user", content: text }
       ],
     });
 
-    const reply = response.choices[0]?.message?.content || "Kechirasiz, javob olishda xatolik yuz berdi.";
+    const reply = response.choices[0]?.message?.content || "Kechirasiz, xatolik yuz berdi.";
     await bot.sendMessage(chatId, reply);
 
     await storage.createChatLog({
