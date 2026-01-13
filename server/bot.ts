@@ -189,7 +189,13 @@ bot.on('message', async (msg) => {
   try {
     const businessData = await storage.getBusinessInfo();
     const customerData = await storage.getCustomerData(chatId.toString());
+    const recentLogs = await storage.getRecentChatLogs(chatId.toString(), 8); // 4 pairs of conversation
     const context = businessData ? businessData.content : "Biznes ma'lumoti yo'q.";
+    
+    const history = recentLogs.reverse().map(log => ({
+      role: log.role as "user" | "assistant" | "system",
+      content: log.content
+    }));
 
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
@@ -197,11 +203,15 @@ bot.on('message', async (msg) => {
         { 
           role: "system", 
           content: `Siz professional sotuvchisiz. Faqat ushbu biznes doirasida juda qisqa va aniq gapiring: "${context}". 
+          Mijozning ismi: ${customerData?.name || "noma'lum"}.
           Vazifangiz: Mijoz bilan suhbat davomida uning ismini, qayerdanligini va muammosini aniqlash.
+          Mijozga doimo ismini qo'shib, xushmuomalalik bilan murojaat qiling.
+          Oldingi suhbat mazmunini hisobga oling va mantiqiy davom ettiring.
           Har doim qisqa javob bering (maksimal 2-3 jumla).
           Javobingiz oxirida JSON formatida (agar yangi ma'lumot bo'lsa) mana bunday belgi bilan ma'lumotni qaytaring: ###JSON{"name": "...", "location": "...", "pain_points": "..."}###.
           Agar savol biznesdan tashqari bo'lsa: "Keling ish mavzusidan chetlashmaymiz" deb javob bering.` 
         },
+        ...history,
         { role: "user", content: text }
       ],
     });

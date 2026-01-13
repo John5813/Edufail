@@ -12,6 +12,7 @@ export interface IStorage {
   getAdminAccount(): Promise<{ id: number; balance: number; lastDeductionAt: Date | null }>;
   updateAdminBalance(amount: number): Promise<void>;
   updateLastDeduction(date: Date): Promise<void>;
+  getRecentChatLogs(chatId: string, limit: number): Promise<ChatLog[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -67,6 +68,13 @@ export class DatabaseStorage implements IStorage {
   async updateLastDeduction(date: Date): Promise<void> {
     const account = await this.getAdminAccount();
     await db.update(adminAccount).set({ lastDeductionAt: date }).where(eq(adminAccount.id, account.id));
+  }
+
+  async getRecentChatLogs(chatId: string, limit: number): Promise<ChatLog[]> {
+    return await db.select().from(chatLogs)
+      .where(eq(chatLogs.chatId, chatId))
+      .orderBy(desc(chatLogs.timestamp))
+      .limit(limit);
   }
 }
 
