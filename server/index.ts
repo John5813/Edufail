@@ -1,64 +1,43 @@
-import TelegramBot from 'node-telegram-bot-api';
-import OpenAI from 'openai';
-import { storage } from './storage';
+import express, { type Request, Response, NextFunction } from "express";
+import { createServer } from "http";
+import "./bot"; // Initialize bot
 
-// Replit AI integration env vars are auto-set:
-// AI_INTEGRATIONS_OPENAI_API_KEY
-// AI_INTEGRATIONS_OPENAI_BASE_URL
+const app = express();
+const httpServer = createServer(app);
 
-const token = process.env.TELEGRAM_TOKEN;
+app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 
-if (!token) {
-  console.error("TELEGRAM_TOKEN is missing! Please provide it as a secret.");
-  process.exit(1);
-}
-
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
-
-const bot = new TelegramBot(token, { polling: true });
-
-console.log("Bot is starting with Replit AI Integration...");
-
-bot.on('message', async (msg) => {
-  const chatId = msg.chat.id;
-  const text = msg.text;
-
-  if (!text) return;
-
-  // Log user message
-  await storage.createChatLog({
-    chatId: chatId.toString(),
-    role: 'user',
-    content: text
+export function log(message: string, source = "express") {
+  const formattedTime = new Date().toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
   });
 
-  try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        { role: "system", content: "Siz bizneslar uchun yordamchi botsiz. O'zbek tilida javob bering." },
-        { role: "user", content: text }
-      ],
-    });
+  console.log(`${formattedTime} [${source}] ${message}`);
+}
 
-    const reply = response.choices[0]?.message?.content || "Kechirasiz, javob olishda xatolik yuz berdi.";
-    
-    await bot.sendMessage(chatId, reply);
+(async () => {
+  // Simple health check endpoint since Replit expects a port to be open
+  app.get("/", (_req, res) => {
+    res.send("Bot is running. This is a business assistant bot.");
+  });
 
-    // Log assistant message
-    await storage.createChatLog({
-      chatId: chatId.toString(),
-      role: 'assistant',
-      content: reply
-    });
+  app.get("/health", (_req, res) => {
+    res.json({ status: "ok", bot: "running" });
+  });
 
-  } catch (error: any) {
-    console.error("AI Error:", error);
-    await bot.sendMessage(chatId, "Hozirda xizmatda vaqtincha uzilish bor. Iltimos, keyinroq urinib ko'ring.");
-  }
-});
-
-bot.on('polling_error', (err) => console.error("Telegram Polling Error:", err));
+  const port = parseInt(process.env.PORT || "5000", 10);
+  httpServer.listen(
+    {
+      port,
+      host: "0.0.0.0",
+      reusePort: true,
+    },
+    () => {
+      log(`Health check server listening on port ${port}`);
+    },
+  );
+})();
