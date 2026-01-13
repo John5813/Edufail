@@ -5,9 +5,8 @@ import { z } from "zod";
 export const botSettings = pgTable("bot_settings", {
   id: serial("id").primaryKey(),
   telegramToken: text("telegram_token").notNull(),
-  openRouterApiKey: text("open_router_api_key").notNull(),
   systemPrompt: text("system_prompt").notNull().default("You are a helpful assistant."),
-  model: text("model").notNull().default("openai/gpt-3.5-turbo"),
+  model: text("model").notNull().default("gpt-4o"),
   isActive: boolean("is_active").notNull().default(false),
 });
 

@@ -42,14 +42,7 @@ class BotService {
   private setupHandlers(openRouterKey: string, systemPrompt: string, model: string) {
     if (!this.bot) return;
 
-    const openai = new OpenAI({
-      baseURL: "https://openrouter.ai/api/v1",
-      apiKey: openRouterKey,
-      defaultHeaders: {
-        "HTTP-Referer": "https://replit.com", // Optional, for including your app on openrouter.ai rankings.
-        "X-Title": "Replit Telegram Bot", // Optional. Shows in rankings on openrouter.ai.
-      }
-    });
+    const openai = new OpenAI();
 
     this.bot.on('message', async (msg) => {
       if (!this.bot) return;
