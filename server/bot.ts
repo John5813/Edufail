@@ -40,6 +40,7 @@ bot.on('message', async (msg) => {
           keyboard: [
             [{ text: "Biznes ma'lumotlarini kiritish" }],
             [{ text: "Mijozlar tahlili" }],
+            [{ text: "💳 Bot hisobi" }],
             [{ text: "Foydalanuvchi rejimiga o'tish" }]
           ],
           resize_keyboard: true
@@ -58,6 +59,21 @@ bot.on('message', async (msg) => {
     await bot.sendMessage(chatId, "Foydalanuvchi rejimiga qaytdingiz.", {
       reply_markup: { remove_keyboard: true }
     });
+    return;
+  }
+
+  // Admin Balance
+  if (text === "💳 Bot hisobi" && isAdmin) {
+    const account = await storage.getAdminAccount();
+    const balanceInDollars = (account.balance / 100).toFixed(2);
+    const opts = {
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: "To'lov qilish", callback_data: "top_up" }]
+        ]
+      }
+    };
+    await bot.sendMessage(chatId, `Sizning hisobingiz: ${balanceInDollars} $\nKunlik to'lov: 1.00 $`, opts);
     return;
   }
 
@@ -203,4 +219,12 @@ bot.on('message', async (msg) => {
 });
 
 bot.on('polling_error', (err) => console.error(err));
+
+bot.on('callback_query', async (query) => {
+  if (query.data === 'top_up') {
+    await bot.answerCallbackQuery(query.id);
+    await bot.sendMessage(query.message!.chat.id, "To'lov tizimi tez orada ishga tushiriladi. Hozircha hisobingizda 7.00 $ mavjud.");
+  }
+});
+
 export default bot;

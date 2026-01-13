@@ -26,6 +26,12 @@ export const customerData = pgTable("customer_data", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const adminAccount = pgTable("admin_account", {
+  id: serial("id").primaryKey(),
+  balance: integer("balance").notNull().default(700), // Cents (7$ = 700 cents)
+  lastDeductionAt: timestamp("last_deduction_at").defaultNow(),
+});
+
 export const insertChatLogSchema = createInsertSchema(chatLogs).omit({ id: true, timestamp: true });
 export type ChatLog = typeof chatLogs.$inferSelect;
 export type InsertChatLog = z.infer<typeof insertChatLogSchema>;

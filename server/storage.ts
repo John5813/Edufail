@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { chatLogs, businessInfo, customerData, type ChatLog, type InsertChatLog, type BusinessInfo, type InsertBusinessInfo, type CustomerData, type InsertCustomerData } from "@shared/schema";
+import { chatLogs, businessInfo, customerData, adminAccount, type ChatLog, type InsertChatLog, type BusinessInfo, type InsertBusinessInfo, type CustomerData, type InsertCustomerData } from "@shared/schema";
 import { desc, eq } from "drizzle-orm";
 
 export interface IStorage {
@@ -9,6 +9,9 @@ export interface IStorage {
   getCustomerData(chatId: string): Promise<CustomerData | undefined>;
   updateCustomerData(chatId: string, data: Partial<InsertCustomerData>): Promise<CustomerData>;
   getAllCustomerData(): Promise<CustomerData[]>;
+  getAdminAccount(): Promise<{ id: number; balance: number; lastDeductionAt: Date | null }>;
+  updateAdminBalance(amount: number): Promise<void>;
+  updateLastDeduction(date: Date): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -46,6 +49,26 @@ export class DatabaseStorage implements IStorage {
   async getAllCustomerData(): Promise<CustomerData[]> {
     return await db.select().from(customerData);
   }
+
+  async getAdminAccount(): Promise<{ id: number; balance: number; lastDeductionAt: Date | null }> {
+    const [account] = await db.select().from(adminAccount).limit(1);
+    if (!account) {
+      const [newAccount] = await db.insert(adminAccount).values({ balance: 700 }).returning();
+      return newAccount;
+    }
+    return account;
+  }
+
+  async updateAdminBalance(amount: number): Promise<void> {
+    const account = await this.getAdminAccount();
+    await db.update(adminAccount).set({ balance: account.balance + amount }).where(eq(adminAccount.id, account.id));
+  }
+
+  async updateLastDeduction(date: Date): Promise<void> {
+    const account = await this.getAdminAccount();
+    await db.update(adminAccount).set({ lastDeductionAt: date }).where(eq(adminAccount.id, account.id));
+  }
 }
 
 export const storage = new DatabaseStorage();
+
