@@ -53,7 +53,7 @@ export class DatabaseStorage implements IStorage {
   async getAdminAccount(): Promise<{ id: number; balance: number; lastDeductionAt: Date | null }> {
     const [account] = await db.select().from(adminAccount).limit(1);
     if (!account) {
-      const [newAccount] = await db.insert(adminAccount).values({ balance: 700 }).returning();
+      const [newAccount] = await db.insert(adminAccount).values({ balance: 100000 }).returning();
       return newAccount;
     }
     return account;

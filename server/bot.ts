@@ -19,6 +19,7 @@ const bot = new TelegramBot(token, { polling: true });
 
 const adminModes = new Map<number, boolean>();
 const awaitingBusinessInfo = new Map<number, 'append' | 'replace' | null>();
+const awaitingTopUp = new Map<number, boolean>();
 
 console.log("Bot is starting with Sales & Analytics capabilities...");
 
@@ -30,6 +31,19 @@ bot.on('message', async (msg) => {
   if (!text) return;
 
   const isAdmin = userId?.toString() === adminId;
+
+  // Handle Top-up Input
+  if (isAdmin && awaitingTopUp.get(chatId)) {
+    const amount = parseInt(text);
+    if (!isNaN(amount) && amount > 0) {
+      await storage.updateAdminBalance(amount);
+      awaitingTopUp.delete(chatId);
+      await bot.sendMessage(chatId, `Hisobingizga ${amount.toLocaleString()} so'm qo'shildi!`);
+    } else {
+      await bot.sendMessage(chatId, "Iltimos, faqat musbat raqam kiriting.");
+    }
+    return;
+  }
 
   // Admin Commands
   if (text === '/admin') {
@@ -65,7 +79,6 @@ bot.on('message', async (msg) => {
   // Admin Balance
   if (text === "💳 Bot hisobi" && isAdmin) {
     const account = await storage.getAdminAccount();
-    const balanceInDollars = (account.balance / 100).toFixed(2);
     const opts = {
       reply_markup: {
         inline_keyboard: [
@@ -73,7 +86,7 @@ bot.on('message', async (msg) => {
         ]
       }
     };
-    await bot.sendMessage(chatId, `Sizning hisobingiz: ${balanceInDollars} $\nKunlik to'lov: 1.00 $`, opts);
+    await bot.sendMessage(chatId, `Sizning hisobingiz: ${account.balance.toLocaleString()} so'm\nKunlik to'lov: 25,000 so'm`, opts);
     return;
   }
 
@@ -223,7 +236,8 @@ bot.on('polling_error', (err) => console.error(err));
 bot.on('callback_query', async (query) => {
   if (query.data === 'top_up') {
     await bot.answerCallbackQuery(query.id);
-    await bot.sendMessage(query.message!.chat.id, "To'lov tizimi tez orada ishga tushiriladi. Hozircha hisobingizda 7.00 $ mavjud.");
+    awaitingTopUp.set(query.message!.chat.id, true);
+    await bot.sendMessage(query.message!.chat.id, "Qancha to'lov qilmoqchisiz? Faqat raqamda yozing:");
   }
 });
 

@@ -48,10 +48,10 @@ export function log(message: string, source = "express") {
       const account = await storage.getAdminAccount();
       const now = new Date();
       if (!account.lastDeductionAt || (now.getTime() - account.lastDeductionAt.getTime()) >= 24 * 60 * 60 * 1000) {
-        if (account.balance >= 100) {
-          await storage.updateAdminBalance(-100);
+        if (account.balance >= 25000) {
+          await storage.updateAdminBalance(-25000);
           await storage.updateLastDeduction(now);
-          log("Daily 1$ deduction successful", "billing");
+          log("Daily 25,000 so'm deduction successful", "billing");
         } else {
           log("Insufficient balance for daily deduction", "billing");
         }
