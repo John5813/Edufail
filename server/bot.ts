@@ -52,25 +52,23 @@ bot.on('message', async (msg) => {
       const opts = {
         reply_markup: {
           keyboard: [
-            [{ text: "Biznes ma'lumotlarini kiritish" }],
-            [{ text: "Mijozlar tahlili" }],
-            [{ text: "💳 Bot hisobi" }],
-            [{ text: "Foydalanuvchi rejimiga o'tish" }]
+            [{ text: "📝 Ma'lumot kiritish" }, { text: "📊 Mijozlar tahlili" }],
+            [{ text: "💳 Bot hisobi" }, { text: "👤 Foydalanuvchi rejimi" }]
           ],
           resize_keyboard: true
         }
       };
-      await bot.sendMessage(chatId, "Admin rejimiga xush kelibsiz.", opts);
+      await bot.sendMessage(chatId, "🛠 Admin panelga xush kelibsiz.", opts);
     } else {
-      await bot.sendMessage(chatId, "Kechirasiz, sizda adminlik huquqi yo'q.");
+      await bot.sendMessage(chatId, "⚠️ Kechirasiz, sizda adminlik huquqi yo'q.");
     }
     return;
   }
 
-  if (text === "Foydalanuvchi rejimiga o'tish" && isAdmin) {
+  if (text === "👤 Foydalanuvchi rejimi" && isAdmin) {
     adminModes.set(chatId, false);
     awaitingBusinessInfo.delete(chatId);
-    await bot.sendMessage(chatId, "Foydalanuvchi rejimiga qaytdingiz.", {
+    await bot.sendMessage(chatId, "✅ Foydalanuvchi rejimiga qaytdingiz.", {
       reply_markup: { remove_keyboard: true }
     });
     return;
@@ -82,16 +80,16 @@ bot.on('message', async (msg) => {
     const opts = {
       reply_markup: {
         inline_keyboard: [
-          [{ text: "To'lov qilish", callback_data: "top_up" }]
+          [{ text: "💰 To'lov qilish", callback_data: "top_up" }]
         ]
       }
     };
-    await bot.sendMessage(chatId, `Sizning hisobingiz: ${account.balance.toLocaleString()} so'm\nKunlik to'lov: 25,000 so'm`, opts);
+    await bot.sendMessage(chatId, `💰 Sizning hisobingiz: ${account.balance.toLocaleString()} so'm\n📅 Kunlik to'lov: 25,000 so'm`, opts);
     return;
   }
 
   // Admin Customer Analytics
-  if (text === "Mijozlar tahlili" && isAdmin) {
+  if (text === "📊 Mijozlar tahlili" && isAdmin) {
     const allData = await storage.getAllCustomerData();
     if (allData.length === 0) {
       await bot.sendMessage(chatId, "Hozircha mijozlar haqida ma'lumot yo'q.");
@@ -113,46 +111,44 @@ bot.on('message', async (msg) => {
     return;
   }
 
-  if (text === "Biznes ma'lumotlarini kiritish" && isAdmin) {
+  if (text === "📝 Ma'lumot kiritish" && isAdmin) {
     const opts = {
       reply_markup: {
         keyboard: [
-          [{ text: "Yangi ma'lumot qo'shish" }],
-          [{ text: "Eskisini o'chirib, yangi kiritish" }],
-          [{ text: "Orqaga" }]
+          [{ text: "➕ Yangi qo'shish" }, { text: "🔄 Almashtirish" }],
+          [{ text: "⬅️ Orqaga" }]
         ],
         resize_keyboard: true
       }
     };
-    await bot.sendMessage(chatId, "Qanday usulda ma'lumot qo'shmoqchisiz?", opts);
+    await bot.sendMessage(chatId, "❓ Qanday usulda ma'lumot qo'shmoqchisiz?", opts);
     return;
   }
 
-  if (text === "Yangi ma'lumot qo'shish" && isAdmin) {
+  if (text === "➕ Yangi qo'shish" && isAdmin) {
     awaitingBusinessInfo.set(chatId, 'append');
-    await bot.sendMessage(chatId, "Iltimos, qo'shiladigan yangi ma'lumotni yuboring.");
+    await bot.sendMessage(chatId, "📥 Iltimos, qo'shiladigan yangi ma'lumotni yuboring.");
     return;
   }
 
-  if (text === "Eskisini o'chirib, yangi kiritish" && isAdmin) {
+  if (text === "🔄 Almashtirish" && isAdmin) {
     awaitingBusinessInfo.set(chatId, 'replace');
-    await bot.sendMessage(chatId, "Iltimos, butunlay yangi ma'lumotni yuboring.");
+    await bot.sendMessage(chatId, "📥 Iltimos, butunlay yangi ma'lumotni yuboring.");
     return;
   }
 
-  if (text === "Orqaga" && isAdmin) {
+  if (text === "⬅️ Orqaga" && isAdmin) {
     awaitingBusinessInfo.delete(chatId);
     const opts = {
       reply_markup: {
         keyboard: [
-          [{ text: "Biznes ma'lumotlarini kiritish" }],
-          [{ text: "Mijozlar tahlili" }],
-          [{ text: "Foydalanuvchi rejimiga o'tish" }]
+          [{ text: "📝 Ma'lumot kiritish" }, { text: "📊 Mijozlar tahlili" }],
+          [{ text: "💳 Bot hisobi" }, { text: "👤 Foydalanuvchi rejimi" }]
         ],
         resize_keyboard: true
       }
     };
-    await bot.sendMessage(chatId, "Asosiy admin menyusi.", opts);
+    await bot.sendMessage(chatId, "🏠 Asosiy admin menyusi.", opts);
     return;
   }
 
@@ -183,10 +179,10 @@ bot.on('message', async (msg) => {
         model: "gpt-4o",
         messages: [{ role: "user", content: `Admin savoliga juda qisqa va faqat muhim faktlar bilan javob bering. Savol: ${text}. Mijozlar ma'lumoti: ${JSON.stringify(allData)}` }],
       });
-      await bot.sendMessage(chatId, response.choices[0]?.message?.content || "Ma'lumot topilmadi.");
+      await bot.sendMessage(chatId, response.choices[0]?.message?.content || "⚠️ Ma'lumot topilmadi.");
       return;
     }
-    await bot.sendMessage(chatId, "Admin rejimi faol. Tugmalardan foydalaning.");
+    await bot.sendMessage(chatId, "⚙️ Admin rejimi faol. Tugmalardan foydalaning.");
     return;
   }
 
@@ -237,7 +233,7 @@ bot.on('callback_query', async (query) => {
   if (query.data === 'top_up') {
     await bot.answerCallbackQuery(query.id);
     awaitingTopUp.set(query.message!.chat.id, true);
-    await bot.sendMessage(query.message!.chat.id, "Qancha to'lov qilmoqchisiz? Faqat raqamda yozing:");
+    await bot.sendMessage(query.message!.chat.id, "💰 Qancha to'lov qilmoqchisiz? Faqat raqamda yozing:");
   }
 });
 
