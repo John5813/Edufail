@@ -69,7 +69,7 @@ bot.on('message', async (msg) => {
       return;
     }
 
-    const analysisPrompt = `Quyidagi mijozlar ro'yxatidan foydalanib, biznes egasiga qisqacha tahlil tayyorlang. Ularni nima qiynayapti? Eng ko'p so'ralayotgan narsalar nima? 
+    const analysisPrompt = `Mijozlar ro'yxati asosida qisqa (3-4 ta punkt) tahlil bering. Faqat eng muhim muammolar va so'rovlarni yozing. 
     Ro'yxat: ${JSON.stringify(allData)}`;
 
     try {
@@ -152,7 +152,7 @@ bot.on('message', async (msg) => {
       const allData = await storage.getAllCustomerData();
       const response = await openai.chat.completions.create({
         model: "gpt-4o",
-        messages: [{ role: "user", content: `Admin savoliga javob bering: ${text}. Mijozlar ma'lumoti: ${JSON.stringify(allData)}` }],
+        messages: [{ role: "user", content: `Admin savoliga juda qisqa va faqat muhim faktlar bilan javob bering. Savol: ${text}. Mijozlar ma'lumoti: ${JSON.stringify(allData)}` }],
       });
       await bot.sendMessage(chatId, response.choices[0]?.message?.content || "Ma'lumot topilmadi.");
       return;
@@ -171,8 +171,9 @@ bot.on('message', async (msg) => {
       messages: [
         { 
           role: "system", 
-          content: `Siz professional sotuvchisiz. Faqat ushbu biznes doirasida gapiring: "${context}". 
-          Vazifangiz: Mijoz bilan suhbat davomida uning ismini, qayerdanligini va uni nima qiynayotganini (muammosini) aniqlash va yordam berish.
+          content: `Siz professional sotuvchisiz. Faqat ushbu biznes doirasida juda qisqa va aniq gapiring: "${context}". 
+          Vazifangiz: Mijoz bilan suhbat davomida uning ismini, qayerdanligini va muammosini aniqlash.
+          Har doim qisqa javob bering (maksimal 2-3 jumla).
           Javobingiz oxirida JSON formatida (agar yangi ma'lumot bo'lsa) mana bunday belgi bilan ma'lumotni qaytaring: ###JSON{"name": "...", "location": "...", "pain_points": "..."}###.
           Agar savol biznesdan tashqari bo'lsa: "Keling ish mavzusidan chetlashmaymiz" deb javob bering.` 
         },
