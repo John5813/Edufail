@@ -21,6 +21,8 @@ export const customerData = pgTable("customer_data", {
   chatId: text("chat_id").notNull().unique(),
   name: text("name"),
   location: text("location"),
+  phone: text("phone"),
+  province: text("province"),
   painPoints: text("pain_points"), // Kalit so'zlarni saqlash uchun
   summary: text("summary"), // AI tomonidan tayyorlangan qisqacha ma'lumot
   updatedAt: timestamp("updated_at").defaultNow(),

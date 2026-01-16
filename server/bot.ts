@@ -20,17 +20,75 @@ const bot = new TelegramBot(token, { polling: true });
 const adminModes = new Map<number, boolean>();
 const awaitingBusinessInfo = new Map<number, 'append' | 'replace' | null>();
 const awaitingTopUp = new Map<number, boolean>();
+const registrationState = new Map<number, 'phone' | 'name' | 'province'>();
 
-console.log("Bot is starting with Sales & Analytics capabilities...");
+const UZBEKISTAN_PROVINCES = [
+  "Toshkent", "Andijon", "Buxoro", "Farg'ona", "Jizzax", 
+  "Xorazm", "Namangan", "Navoiy", "Qashqadaryo", "Samarqand", 
+  "Sirdaryo", "Surxondaryo", "Qoraqalpog'iston"
+];
+
+console.log("Bot is starting with Registration & Extended Memory...");
 
 bot.on('message', async (msg) => {
   const chatId = msg.chat.id;
   const userId = msg.from?.id;
   const text = msg.text;
 
+  const isAdmin = userId?.toString() === adminId;
+
+  // Registration Flow: Phone
+  if (msg.contact && registrationState.get(chatId) === 'phone') {
+    await storage.updateCustomerData(chatId.toString(), { phone: msg.contact.phone_number });
+    registrationState.set(chatId, 'name');
+    await bot.sendMessage(chatId, "Rahmat! Endi ismingizni kiriting:", {
+      reply_markup: { remove_keyboard: true }
+    });
+    return;
+  }
+
   if (!text) return;
 
-  const isAdmin = userId?.toString() === adminId;
+  // Handle Start / Registration
+  if (text === '/start' && !isAdmin) {
+    const existing = await storage.getCustomerData(chatId.toString());
+    if (existing?.phone && existing?.name && existing?.province) {
+      await bot.sendMessage(chatId, `Xush kelibsiz, ${existing.name}! Sizga qanday yordam bera olaman?`);
+      return;
+    }
+    
+    registrationState.set(chatId, 'phone');
+    await bot.sendMessage(chatId, "Xush kelibsiz! Botdan foydalanish uchun ro'yxatdan o'ting.\nTelefon raqamingizni yuboring:", {
+      reply_markup: {
+        keyboard: [[{ text: "📞 Telefon raqamni yuborish", request_contact: true }]],
+        resize_keyboard: true,
+        one_time_keyboard: true
+      }
+    });
+    return;
+  }
+
+  // Registration Flow: Name
+  if (registrationState.get(chatId) === 'name' && !isAdmin) {
+    await storage.updateCustomerData(chatId.toString(), { name: text });
+    registrationState.set(chatId, 'province');
+    
+    const inline_keyboard = [];
+    for (let i = 0; i < UZBEKISTAN_PROVINCES.length; i += 2) {
+      const row = [
+        { text: UZBEKISTAN_PROVINCES[i], callback_data: `prov_${UZBEKISTAN_PROVINCES[i]}` }
+      ];
+      if (UZBEKISTAN_PROVINCES[i+1]) {
+        row.push({ text: UZBEKISTAN_PROVINCES[i+1], callback_data: `prov_${UZBEKISTAN_PROVINCES[i+1]}` });
+      }
+      inline_keyboard.push(row);
+    }
+
+    await bot.sendMessage(chatId, "Qaysi viloyatdansiz?", {
+      reply_markup: { inline_keyboard }
+    });
+    return;
+  }
 
   // Handle Top-up Input
   if (isAdmin && awaitingTopUp.get(chatId)) {
@@ -189,7 +247,14 @@ bot.on('message', async (msg) => {
   try {
     const businessData = await storage.getBusinessInfo();
     const customerData = await storage.getCustomerData(chatId.toString());
-    const recentLogs = await storage.getRecentChatLogs(chatId.toString(), 8); // 4 pairs of conversation
+    
+    // Registration check for regular users
+    if (!isAdmin && (!customerData?.phone || !customerData?.name || !customerData?.province)) {
+      await bot.sendMessage(chatId, "Iltimos, avval ro'yxatdan o'ting. /start buyrug'ini bosing.");
+      return;
+    }
+
+    const recentLogs = await storage.getRecentChatLogs(chatId.toString(), 40); // 20 pairs of conversation
     const context = businessData ? businessData.content : "Biznes ma'lumoti yo'q.";
     
     const history = recentLogs.reverse().map(log => ({
@@ -203,12 +268,12 @@ bot.on('message', async (msg) => {
         { 
           role: "system", 
           content: `Siz professional sotuvchisiz. Faqat ushbu biznes doirasida juda qisqa va aniq gapiring: "${context}". 
-          Mijozning ismi: ${customerData?.name || "noma'lum"}.
-          Vazifangiz: Mijoz bilan suhbat davomida uning ismini, qayerdanligini va muammosini aniqlash.
+          Mijoz ma'lumotlari: Ismi: ${customerData?.name || "noma'lum"}, Viloyat: ${customerData?.province || "noma'lum"}.
+          Vazifangiz: Mijozga yordam berish va uni nima qiynayotganini (muammosini) aniqlash.
           Mijozga doimo ismini qo'shib, xushmuomalalik bilan murojaat qiling.
-          Oldingi suhbat mazmunini hisobga oling va mantiqiy davom ettiring.
+          Oldingi suhbat mazmunini (oxirgi 20 ta suhbat) hisobga oling va mantiqiy davom ettiring.
           Har doim qisqa javob bering (maksimal 2-3 jumla).
-          Javobingiz oxirida JSON formatida (agar yangi ma'lumot bo'lsa) mana bunday belgi bilan ma'lumotni qaytaring: ###JSON{"name": "...", "location": "...", "pain_points": "..."}###.
+          Javobingiz oxirida JSON formatida (agar yangi muammo aniqlansa) mana bunday belgi bilan ma'lumotni qaytaring: ###JSON{"pain_points": "..."}###.
           Agar savol biznesdan tashqari bo'lsa: "Keling ish mavzusidan chetlashmaymiz" deb javob bering.` 
         },
         ...history,
@@ -240,10 +305,23 @@ bot.on('message', async (msg) => {
 bot.on('polling_error', (err) => console.error(err));
 
 bot.on('callback_query', async (query) => {
+  const chatId = query.message!.chat.id;
+
   if (query.data === 'top_up') {
     await bot.answerCallbackQuery(query.id);
-    awaitingTopUp.set(query.message!.chat.id, true);
-    await bot.sendMessage(query.message!.chat.id, "💰 Qancha to'lov qilmoqchisiz? Faqat raqamda yozing:");
+    awaitingTopUp.set(chatId, true);
+    await bot.sendMessage(chatId, "💰 Qancha to'lov qilmoqchisiz? Faqat raqamda yozing:");
+    return;
+  }
+
+  if (query.data?.startsWith('prov_')) {
+    const province = query.data.replace('prov_', '');
+    await storage.updateCustomerData(chatId.toString(), { province });
+    registrationState.delete(chatId);
+    
+    const customer = await storage.getCustomerData(chatId.toString());
+    await bot.answerCallbackQuery(query.id);
+    await bot.sendMessage(chatId, `Rahmat, ${customer?.name}! Ro'yxatdan muvaffaqiyatli o'tdingiz. Sizga qanday yordam bera olaman?`);
   }
 });
 
