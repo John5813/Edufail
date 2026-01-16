@@ -180,7 +180,13 @@ bot.on('message', async (msg) => {
         ]
       }
     };
-    await bot.sendMessage(chatId, `Hozirgi ma'lumot:\n\n${info?.content || "Ma'lumot kiritilmagan."}\n\n❓ Qanday usulda ma'lumotni o'zgartirmoqchisiz?`, opts);
+    
+    const content = info?.content || "Ma'lumot kiritilmagan.";
+    if (content.length > 3500) {
+      await bot.sendMessage(chatId, "Hozirgi ma'lumot (uzunligi sababli qisqartirildi):\n\n" + content.substring(0, 3500) + "...", opts);
+    } else {
+      await bot.sendMessage(chatId, `Hozirgi ma'lumot:\n\n${content}\n\n❓ Qanday usulda ma'lumotni o'zgartirmoqchisiz?`, opts);
+    }
     return;
   }
 
