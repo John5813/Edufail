@@ -51,11 +51,6 @@ bot.on('message', async (msg) => {
 
   // Handle Start / Registration
   if (text === '/start' && !isAdmin) {
-    const account = await storage.getAdminAccount();
-    if (account.balance <= 0) {
-      await bot.sendMessage(chatId, "⚠️ Kechirasiz, bot vaqtinchalik ishlamayapti. Iltimos, keyinroq harakat qilib ko'ring.");
-      return;
-    }
     const existing = await storage.getCustomerData(chatId.toString());
     if (existing?.phone && existing?.name && existing?.province) {
       await bot.sendMessage(chatId, `Xush kelibsiz, ${existing.name}! Sizga qanday yordam bera olaman?`);
@@ -232,28 +227,6 @@ bot.on('message', async (msg) => {
   }
 
   // User Mode (Sales AI)
-  if (!isAdmin) {
-    const account = await storage.getAdminAccount();
-    if (account.balance <= 0) {
-      await bot.sendMessage(chatId, "⚠️ Kechirasiz, bot vaqtinchalik ishlamayapti (mablag' tugagan).");
-      return;
-    }
-    
-    // Check for daily deduction
-    const now = new Date();
-    const lastDeduction = account.lastDeductionAt ? new Date(account.lastDeductionAt) : null;
-    const isNewDay = !lastDeduction || 
-      now.getDate() !== lastDeduction.getDate() || 
-      now.getMonth() !== lastDeduction.getMonth() || 
-      now.getFullYear() !== lastDeduction.getFullYear();
-
-    if (isNewDay) {
-      await storage.updateAdminBalance(-25000);
-      await storage.updateLastDeduction(now);
-      console.log("Daily 25,000 UZS deducted from admin balance.");
-    }
-  }
-
   await storage.createChatLog({ chatId: chatId.toString(), role: 'user', content: text });
 
   if (isAdmin && adminModes.get(chatId)) {
@@ -315,7 +288,7 @@ bot.on('message', async (msg) => {
     
     // Extract JSON for storage and clean the reply for the user
     const jsonMatch = reply.match(/###JSON({.*?})###/);
-    const isUnknown = reply.includes("###UNKNOWN_QUESTION###") || reply.toLowerCase().includes("###unknown_question###");
+    const isUnknown = reply.includes("###UNKNOWN_QUESTION###");
     
     if (jsonMatch) {
       try {
@@ -342,16 +315,7 @@ bot.on('message', async (msg) => {
         },
         parse_mode: 'Markdown' as any
       };
-      
-      if (adminId) {
-        try {
-          await bot.sendMessage(adminId, adminMsg, opts);
-        } catch (adminErr) {
-          console.error("Admin notification error:", adminErr);
-        }
-      } else {
-        console.error("Admin ID not found for notification");
-      }
+      await bot.sendMessage(adminId!, adminMsg, opts);
     }
 
     await bot.sendMessage(chatId, reply);
@@ -390,7 +354,7 @@ bot.on('callback_query', async (query) => {
   }
 
   if (data.startsWith('prov_')) {
-    const province = data.replace('prov_', '');
+    const province = query.data.replace('prov_', '');
     await storage.updateCustomerData(chatId.toString(), { province });
     registrationState.delete(chatId);
     
