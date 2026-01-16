@@ -273,7 +273,9 @@ bot.on('message', async (msg) => {
           Mijozga doimo ismini qo'shib, xushmuomalalik bilan murojaat qiling.
           Oldingi suhbat mazmunini (oxirgi 20 ta suhbat) hisobga oling va mantiqiy davom ettiring.
           Har doim qisqa javob bering (maksimal 2-3 jumla).
+          Linklar yoki manzillarni chiroyli va tartib bilan bering (masalan: [nomi](link)).
           Javobingiz oxirida JSON formatida (agar yangi muammo aniqlansa) mana bunday belgi bilan ma'lumotni qaytaring: ###JSON{"pain_points": "..."}###.
+          MUHIM: Javobingiz ichida ###JSON...### blokini mijoz ko'rmasligi kerak, u faqat ma'lumot saqlash uchun.
           Agar savol biznesdan yoki suhbat mavzusidan butunlay chetda bo'lsa, mijozga juda muloyimlik bilan mavzuga qaytishni iltimos qiling (masalan: "Keling, vaqtingizni qadrlagan holda asosiy maqsadimizga qaytaylik").` 
         },
         ...history,
@@ -283,15 +285,21 @@ bot.on('message', async (msg) => {
 
     let reply = response.choices[0]?.message?.content || "";
     
-    // Extract JSON for storage
+    // Extract JSON for storage and clean the reply for the user
     const jsonMatch = reply.match(/###JSON({.*?})###/);
     if (jsonMatch) {
       try {
         const extracted = JSON.parse(jsonMatch[1]);
         await storage.updateCustomerData(chatId.toString(), extracted);
-        reply = reply.replace(/###JSON{.*?}/, "").trim(); // Clean up for user
-      } catch (e) {}
+        // Remove the entire JSON block including markers
+        reply = reply.replace(/###JSON{.*?}/g, "").replace(/###JSON({.*?})###/g, "").trim();
+      } catch (e) {
+        console.error("JSON parse error:", e);
+      }
     }
+
+    // Secondary cleanup to ensure no leftovers of JSON markers
+    reply = reply.replace(/###JSON.*?###/g, "").trim();
 
     await bot.sendMessage(chatId, reply);
     await storage.createChatLog({ chatId: chatId.toString(), role: 'assistant', content: reply });
