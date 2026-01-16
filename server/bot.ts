@@ -275,7 +275,8 @@ bot.on('message', async (msg) => {
           Har doim qisqa javob bering (maksimal 2-3 jumla).
           Linklar yoki manzillarni chiroyli va tartib bilan bering (masalan: [nomi](link)).
           Javobingiz oxirida JSON formatida (agar yangi muammo aniqlansa) mana bunday belgi bilan ma'lumotni qaytaring: ###JSON{"pain_points": "..."}###.
-          MUHIM: Javobingiz ichida ###JSON...### blokini mijoz ko'rmasligi kerak, u faqat ma'lumot saqlash uchun.
+          MUHIM: Agar mijoz savoliga javob berishga aniq ma'lumot yetarli bo'lmasa, javobingiz oxiriga ###UNKNOWN_QUESTION### flagini qo'shing va mijozga admin bilan bog'lanishni maslahat bering.
+          MUHIM: Javobingiz ichida ###JSON...### yoki ###UNKNOWN_QUESTION### blokini mijoz ko'rmasligi kerak, u faqat ma'lumot saqlash uchun.
           Agar savol biznesdan yoki suhbat mavzusidan butunlay chetda bo'lsa, mijozga juda muloyimlik bilan mavzuga qaytishni iltimos qiling (masalan: "Keling, vaqtingizni qadrlagan holda asosiy maqsadimizga qaytaylik").` 
         },
         ...history,
@@ -287,19 +288,35 @@ bot.on('message', async (msg) => {
     
     // Extract JSON for storage and clean the reply for the user
     const jsonMatch = reply.match(/###JSON({.*?})###/);
+    const isUnknown = reply.includes("###UNKNOWN_QUESTION###");
+    
     if (jsonMatch) {
       try {
         const extracted = JSON.parse(jsonMatch[1]);
         await storage.updateCustomerData(chatId.toString(), extracted);
-        // Remove the entire JSON block including markers
-        reply = reply.replace(/###JSON{.*?}/g, "").replace(/###JSON({.*?})###/g, "").trim();
       } catch (e) {
         console.error("JSON parse error:", e);
       }
     }
 
-    // Secondary cleanup to ensure no leftovers of JSON markers
-    reply = reply.replace(/###JSON.*?###/g, "").trim();
+    // Clean up all flags for the user
+    reply = reply.replace(/###JSON.*?###/g, "").replace(/###UNKNOWN_QUESTION###/g, "").trim();
+
+    if (isUnknown) {
+      const customer = await storage.getCustomerData(chatId.toString());
+      const adminMsg = `❓ **YANGI NOMA'LUM SAVOL**\n\n👤 **Mijoz:** ${customer?.name || "Noma'lum"}\n📍 **Viloyat:** ${customer?.province || "Noma'lum"}\n📞 **Tel:** ${customer?.phone || "Noma'lum"}\n\n💬 **Savol:** ${text}\n\n⚠️ *Bu savolga menda ma'lumot yo'q.*`;
+      
+      const opts = {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: "➕ Ma'lumot qo'shish", callback_data: `add_info_${chatId}` }],
+            [{ text: "❌ Qoldirib ketish", callback_data: `ignore_q_${chatId}` }]
+          ]
+        },
+        parse_mode: 'Markdown' as any
+      };
+      await bot.sendMessage(adminId!, adminMsg, opts);
+    }
 
     await bot.sendMessage(chatId, reply);
     await storage.createChatLog({ chatId: chatId.toString(), role: 'assistant', content: reply });
@@ -314,15 +331,29 @@ bot.on('polling_error', (err) => console.error(err));
 
 bot.on('callback_query', async (query) => {
   const chatId = query.message!.chat.id;
+  const data = query.data || "";
 
-  if (query.data === 'top_up') {
+  if (data === 'top_up') {
     await bot.answerCallbackQuery(query.id);
     awaitingTopUp.set(chatId, true);
     await bot.sendMessage(chatId, "💰 Qancha to'lov qilmoqchisiz? Faqat raqamda yozing:");
     return;
   }
 
-  if (query.data?.startsWith('prov_')) {
+  if (data.startsWith('add_info_')) {
+    await bot.answerCallbackQuery(query.id);
+    awaitingBusinessInfo.set(chatId, 'append');
+    await bot.sendMessage(chatId, "📥 Iltimos, ushbu savolga doir yangi ma'lumotni yuboring. U biznes ma'lumotlariga qo'shiladi:");
+    return;
+  }
+
+  if (data.startsWith('ignore_q_')) {
+    await bot.answerCallbackQuery(query.id);
+    await bot.deleteMessage(chatId, query.message!.message_id);
+    return;
+  }
+
+  if (data.startsWith('prov_')) {
     const province = query.data.replace('prov_', '');
     await storage.updateCustomerData(chatId.toString(), { province });
     registrationState.delete(chatId);
