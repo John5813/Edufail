@@ -170,16 +170,17 @@ bot.on('message', async (msg) => {
   }
 
   if (text === "📝 Ma'lumot kiritish" && isAdmin) {
+    const info = await storage.getBusinessInfo();
     const opts = {
       reply_markup: {
-        keyboard: [
-          [{ text: "➕ Yangi qo'shish" }, { text: "🔄 Almashtirish" }],
-          [{ text: "⬅️ Orqaga" }]
-        ],
-        resize_keyboard: true
+        inline_keyboard: [
+          [{ text: "➕ Yangi ma'lumot qo'shish", callback_data: 'update_info_append' }],
+          [{ text: "🔄 Borini almashtirish", callback_data: 'update_info_replace' }],
+          [{ text: "🗑 Hammasini o'chirish", callback_data: 'delete_info_confirm' }]
+        ]
       }
     };
-    await bot.sendMessage(chatId, "❓ Qanday usulda ma'lumot qo'shmoqchisiz?", opts);
+    await bot.sendMessage(chatId, `Hozirgi ma'lumot:\n\n${info?.content || "Ma'lumot kiritilmagan."}\n\n❓ Qanday usulda ma'lumotni o'zgartirmoqchisiz?`, opts);
     return;
   }
 
@@ -340,6 +341,48 @@ bot.on('callback_query', async (query) => {
     return;
   }
 
+  if (data === 'update_info_append') {
+    await bot.answerCallbackQuery(query.id);
+    awaitingBusinessInfo.set(chatId, 'append');
+    await bot.sendMessage(chatId, "📥 Iltimos, qo'shiladigan yangi ma'lumotni yuboring:");
+    return;
+  }
+
+  if (data === 'update_info_replace') {
+    await bot.answerCallbackQuery(query.id);
+    awaitingBusinessInfo.set(chatId, 'replace');
+    await bot.sendMessage(chatId, "📥 Iltimos, butunlay yangi ma'lumotni yuboring (eskisi o'chib ketadi):");
+    return;
+  }
+
+  if (data === 'delete_info_confirm') {
+    await bot.answerCallbackQuery(query.id);
+    const opts = {
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: "✅ Ha, o'chirilsin", callback_data: 'delete_info_final' }],
+          [{ text: "❌ Yo'q, bekor qilish", callback_data: 'ignore_q_delete' }]
+        ]
+      }
+    };
+    await bot.sendMessage(chatId, "⚠️ Diqqat! Barcha biznes ma'lumotlarini butkul o'chirib tashlamoqchimisiz?", opts);
+    return;
+  }
+
+  if (data === 'delete_info_final') {
+    await bot.answerCallbackQuery(query.id);
+    await storage.updateBusinessInfo("");
+    await bot.sendMessage(chatId, "🗑 Barcha biznes ma'lumotlari muvaffaqiyatli o'chirildi.");
+    return;
+  }
+
+  if (data === 'ignore_q_delete') {
+    await bot.answerCallbackQuery(query.id);
+    await bot.deleteMessage(chatId, query.message!.message_id);
+    await bot.sendMessage(chatId, "O'chirish bekor qilindi.");
+    return;
+  }
+
   if (data.startsWith('add_info_')) {
     await bot.answerCallbackQuery(query.id);
     awaitingBusinessInfo.set(chatId, 'append');
@@ -354,7 +397,7 @@ bot.on('callback_query', async (query) => {
   }
 
   if (data.startsWith('prov_')) {
-    const province = query.data.replace('prov_', '');
+    const province = (query.data as string).replace('prov_', '');
     await storage.updateCustomerData(chatId.toString(), { province });
     registrationState.delete(chatId);
     
