@@ -378,7 +378,9 @@ bot.on('callback_query', async (query) => {
   if (data === 'delete_info_final') {
     await bot.answerCallbackQuery(query.id);
     await storage.updateBusinessInfo("");
-    await bot.sendMessage(chatId, "🗑 Barcha biznes ma'lumotlari muvaffaqiyatli o'chirildi.");
+    // Also clear recent chat logs to prevent AI from remembering old data
+    await storage.clearChatLogs(chatId.toString());
+    await bot.sendMessage(chatId, "🗑 Barcha biznes ma'lumotlari va muloqot xotirasi mutlaqo o'chirildi.");
     return;
   }
 

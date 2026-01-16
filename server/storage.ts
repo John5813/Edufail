@@ -13,6 +13,8 @@ export interface IStorage {
   updateAdminBalance(amount: number): Promise<void>;
   updateLastDeduction(date: Date): Promise<void>;
   getRecentChatLogs(chatId: string, limit: number): Promise<ChatLog[]>;
+  clearChatLogs(chatId: string): Promise<void>;
+  clearAllBusinessInfo(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -27,8 +29,20 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateBusinessInfo(content: string): Promise<BusinessInfo> {
+    if (!content || content.trim() === "") {
+      await this.clearAllBusinessInfo();
+      return { id: 0, content: "", updatedAt: new Date() };
+    }
     const [inserted] = await db.insert(businessInfo).values({ content }).returning();
     return inserted;
+  }
+
+  async clearAllBusinessInfo(): Promise<void> {
+    await db.delete(businessInfo);
+  }
+
+  async clearChatLogs(chatId: string): Promise<void> {
+    await db.delete(chatLogs).where(eq(chatLogs.chatId, chatId));
   }
 
   async getCustomerData(chatId: string): Promise<CustomerData | undefined> {
