@@ -288,7 +288,7 @@ bot.on('message', async (msg) => {
     
     // Extract JSON for storage and clean the reply for the user
     const jsonMatch = reply.match(/###JSON({.*?})###/);
-    const isUnknown = reply.includes("###UNKNOWN_QUESTION###");
+    const isUnknown = reply.includes("###UNKNOWN_QUESTION###") || reply.toLowerCase().includes("###unknown_question###");
     
     if (jsonMatch) {
       try {
@@ -315,7 +315,16 @@ bot.on('message', async (msg) => {
         },
         parse_mode: 'Markdown' as any
       };
-      await bot.sendMessage(adminId!, adminMsg, opts);
+      
+      if (adminId) {
+        try {
+          await bot.sendMessage(adminId, adminMsg, opts);
+        } catch (adminErr) {
+          console.error("Admin notification error:", adminErr);
+        }
+      } else {
+        console.error("Admin ID not found for notification");
+      }
     }
 
     await bot.sendMessage(chatId, reply);
@@ -354,7 +363,7 @@ bot.on('callback_query', async (query) => {
   }
 
   if (data.startsWith('prov_')) {
-    const province = query.data.replace('prov_', '');
+    const province = data.replace('prov_', '');
     await storage.updateCustomerData(chatId.toString(), { province });
     registrationState.delete(chatId);
     
