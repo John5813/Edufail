@@ -51,6 +51,11 @@ bot.on('message', async (msg) => {
 
   // Handle Start / Registration
   if (text === '/start' && !isAdmin) {
+    const account = await storage.getAdminAccount();
+    if (account.balance <= 0) {
+      await bot.sendMessage(chatId, "⚠️ Kechirasiz, bot vaqtinchalik ishlamayapti. Iltimos, keyinroq harakat qilib ko'ring.");
+      return;
+    }
     const existing = await storage.getCustomerData(chatId.toString());
     if (existing?.phone && existing?.name && existing?.province) {
       await bot.sendMessage(chatId, `Xush kelibsiz, ${existing.name}! Sizga qanday yordam bera olaman?`);
@@ -227,6 +232,28 @@ bot.on('message', async (msg) => {
   }
 
   // User Mode (Sales AI)
+  if (!isAdmin) {
+    const account = await storage.getAdminAccount();
+    if (account.balance <= 0) {
+      await bot.sendMessage(chatId, "⚠️ Kechirasiz, bot vaqtinchalik ishlamayapti (mablag' tugagan).");
+      return;
+    }
+    
+    // Check for daily deduction
+    const now = new Date();
+    const lastDeduction = account.lastDeductionAt ? new Date(account.lastDeductionAt) : null;
+    const isNewDay = !lastDeduction || 
+      now.getDate() !== lastDeduction.getDate() || 
+      now.getMonth() !== lastDeduction.getMonth() || 
+      now.getFullYear() !== lastDeduction.getFullYear();
+
+    if (isNewDay) {
+      await storage.updateAdminBalance(-25000);
+      await storage.updateLastDeduction(now);
+      console.log("Daily 25,000 UZS deducted from admin balance.");
+    }
+  }
+
   await storage.createChatLog({ chatId: chatId.toString(), role: 'user', content: text });
 
   if (isAdmin && adminModes.get(chatId)) {
