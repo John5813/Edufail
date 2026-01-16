@@ -256,7 +256,13 @@ bot.on('message', async (msg) => {
     }
 
     const recentLogs = await storage.getRecentChatLogs(chatId.toString(), 40); // 20 pairs of conversation
-    const context = businessData ? businessData.content : "Biznes ma'lumoti yo'q.";
+    
+    if (!businessData || !businessData.content || businessData.content.trim() === "") {
+      await bot.sendMessage(chatId, "Hozircha men hech kimga xizmat qilmayapman. Iltimos, keyinroq urinib ko'ring.");
+      return;
+    }
+
+    const context = businessData.content;
     
     const history = recentLogs.reverse().map(log => ({
       role: log.role as "user" | "assistant" | "system",
