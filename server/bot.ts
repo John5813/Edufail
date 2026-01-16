@@ -274,7 +274,7 @@ bot.on('message', async (msg) => {
           Oldingi suhbat mazmunini (oxirgi 20 ta suhbat) hisobga oling va mantiqiy davom ettiring.
           Har doim qisqa javob bering (maksimal 2-3 jumla).
           Javobingiz oxirida JSON formatida (agar yangi muammo aniqlansa) mana bunday belgi bilan ma'lumotni qaytaring: ###JSON{"pain_points": "..."}###.
-          Agar savol biznesdan tashqari bo'lsa: "Keling ish mavzusidan chetlashmaymiz" deb javob bering.` 
+          Agar savol biznesdan yoki suhbat mavzusidan butunlay chetda bo'lsa, mijozga juda muloyimlik bilan mavzuga qaytishni iltimos qiling (masalan: "Keling, vaqtingizni qadrlagan holda asosiy maqsadimizga qaytaylik").` 
         },
         ...history,
         { role: "user", content: text }
@@ -320,8 +320,27 @@ bot.on('callback_query', async (query) => {
     registrationState.delete(chatId);
     
     const customer = await storage.getCustomerData(chatId.toString());
+    const businessData = await storage.getBusinessInfo();
+    const context = businessData ? businessData.content : "";
+    
     await bot.answerCallbackQuery(query.id);
-    await bot.sendMessage(chatId, `Rahmat, ${customer?.name}! Ro'yxatdan muvaffaqiyatli o'tdingiz. Sizga qanday yordam bera olaman?`);
+    
+    // AI based introduction
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        { 
+          role: "system", 
+          content: `Siz professional sotuvchisiz. Biznes ma'lumotlari: "${context}". 
+          Mijoz hozirgina ro'yxatdan o'tdi. Ismi: ${customer?.name}, Viloyati: ${customer?.province}.
+          Vazifangiz: O'zingizni va kompaniyani biznes ma'lumotlaridan kelib chiqib tanishtiring va yordam taklif qiling.
+          Juda qisqa va muloyim bo'ling.` 
+        }
+      ],
+    });
+    
+    const intro = response.choices[0]?.message?.content || `Rahmat, ${customer?.name}! Ro'yxatdan muvaffaqiyatli o'tdingiz. Sizga qanday yordam bera olaman?`;
+    await bot.sendMessage(chatId, intro);
   }
 });
 
