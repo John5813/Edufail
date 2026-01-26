@@ -22,6 +22,107 @@ const awaitingBusinessInfo = new Map<number, 'append' | 'replace' | null>();
 const awaitingTopUp = new Map<number, boolean>();
 const registrationState = new Map<number, 'phone' | 'name' | 'province'>();
 
+interface ExtractedKeywords {
+  hasChildren?: string;
+  budgetLevel?: string;
+  timeAvailability?: string;
+  motivation?: string;
+  interests?: string;
+  dislikes?: string;
+  extractedInfo?: string;
+}
+
+function extractKeywords(text: string, existingData: any): ExtractedKeywords {
+  const extracted: ExtractedKeywords = {};
+  const lowerText = text.toLowerCase();
+
+  // Bolalar haqida
+  const childrenKeywords = [
+    { patterns: ["o'g'lim", "oʻgʻlim", "uglim", "o'g'il"], value: "o'g'li bor" },
+    { patterns: ["qizim", "qiz bola"], value: "qizi bor" },
+    { patterns: ["farzandim", "bolam", "bolalarim", "farzandlarim"], value: "farzandlari bor" },
+    { patterns: ["bola yo'q", "farzand yo'q", "farzandim yo'q"], value: "farzandi yo'q" }
+  ];
+
+  for (const keyword of childrenKeywords) {
+    for (const pattern of keyword.patterns) {
+      if (lowerText.includes(pattern)) {
+        const existing = existingData?.hasChildren || "";
+        if (!existing.includes(keyword.value)) {
+          extracted.hasChildren = existing ? `${existing}, ${keyword.value}` : keyword.value;
+        }
+        break;
+      }
+    }
+  }
+
+  // Pul/byudjet haqida
+  if (lowerText.includes("pulim kam") || lowerText.includes("pulim yo'q") || lowerText.includes("qimmat")) {
+    extracted.budgetLevel = "kam";
+  } else if (lowerText.includes("pulim ko'p") || lowerText.includes("pulim bor") || lowerText.includes("arzon emas")) {
+    extracted.budgetLevel = "ko'p";
+  } else if (lowerText.includes("o'rtacha") || lowerText.includes("moslashaman")) {
+    extracted.budgetLevel = "o'rtacha";
+  }
+
+  // Vaqt haqida
+  if (lowerText.includes("vaqtim kam") || lowerText.includes("vaqtim yo'q") || lowerText.includes("band")) {
+    extracted.timeAvailability = "kam";
+  } else if (lowerText.includes("vaqtim ko'p") || lowerText.includes("vaqtim bor") || lowerText.includes("bo'sh")) {
+    extracted.timeAvailability = "ko'p";
+  }
+
+  // Motivatsiya
+  if (lowerText.includes("erinaman") || lowerText.includes("dangasa") || lowerText.includes("qiynalaman")) {
+    extracted.motivation = "past";
+  } else if (lowerText.includes("hohlayman") || lowerText.includes("xohlayman") || lowerText.includes("tayyorman")) {
+    extracted.motivation = "yuqori";
+  }
+
+  // Qiziqishlar - "...ga qiziqaman" yoki "...ni yoqtiraman"
+  const interestPatterns = [
+    /(.+?)(?:ga|ni)\s*qiziqaman/i,
+    /(.+?)(?:ni|ga)\s*yoqtiraman/i,
+    /qiziqaman\s+(.+)/i,
+    /yoqtiraman\s+(.+)/i
+  ];
+
+  for (const pattern of interestPatterns) {
+    const match = lowerText.match(pattern);
+    if (match) {
+      const interest = match[1]?.trim();
+      if (interest && interest.length > 1 && interest.length < 50) {
+        const existing = existingData?.interests || "";
+        if (!existing.toLowerCase().includes(interest)) {
+          extracted.interests = existing ? `${existing}, ${interest}` : interest;
+        }
+      }
+    }
+  }
+
+  // Yoqmaydigan narsalar
+  const dislikePatterns = [
+    /(.+?)(?:ni|ga)?\s*yoqmaydi/i,
+    /(.+?)\s*yomon/i,
+    /(.+?)\s*xush kelmayman/i
+  ];
+
+  for (const pattern of dislikePatterns) {
+    const match = lowerText.match(pattern);
+    if (match) {
+      const dislike = match[1]?.trim();
+      if (dislike && dislike.length > 1 && dislike.length < 50) {
+        const existing = existingData?.dislikes || "";
+        if (!existing.toLowerCase().includes(dislike)) {
+          extracted.dislikes = existing ? `${existing}, ${dislike}` : dislike;
+        }
+      }
+    }
+  }
+
+  return extracted;
+}
+
 const UZBEKISTAN_PROVINCES = [
   "Toshkent", "Andijon", "Buxoro", "Farg'ona", "Jizzax", 
   "Xorazm", "Namangan", "Navoiy", "Qashqadaryo", "Samarqand", 
@@ -235,6 +336,15 @@ bot.on('message', async (msg) => {
 
   // User Mode (Sales AI)
   await storage.createChatLog({ chatId: chatId.toString(), role: 'user', content: text });
+
+  // Kalit so'zlarni aniqlash va saqlash
+  const existingCustomer = await storage.getCustomerData(chatId.toString());
+  const extractedKeywords = extractKeywords(text, existingCustomer);
+  
+  if (Object.keys(extractedKeywords).length > 0) {
+    await storage.updateCustomerData(chatId.toString(), extractedKeywords);
+    console.log(`[Keyword Extraction] Chat ${chatId}:`, extractedKeywords);
+  }
 
   if (isAdmin && adminModes.get(chatId)) {
     // Admin can also ask for analytics directly in text

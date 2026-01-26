@@ -23,8 +23,16 @@ export const customerData = pgTable("customer_data", {
   location: text("location"),
   phone: text("phone"),
   province: text("province"),
-  painPoints: text("pain_points"), // Kalit so'zlarni saqlash uchun
-  summary: text("summary"), // AI tomonidan tayyorlangan qisqacha ma'lumot
+  painPoints: text("pain_points"),
+  summary: text("summary"),
+  // Kalit so'zlardan olingan ma'lumotlar
+  hasChildren: text("has_children"), // "o'g'li bor", "qizi bor", "farzandlari bor"
+  budgetLevel: text("budget_level"), // "kam", "ko'p", "o'rtacha"
+  timeAvailability: text("time_availability"), // "kam", "ko'p"
+  motivation: text("motivation"), // "past" (erinaman), "yuqori"
+  interests: text("interests"), // Qiziqishlari ro'yxati
+  dislikes: text("dislikes"), // Yoqmaydigan narsalar
+  extractedInfo: text("extracted_info"), // Boshqa aniqlangan ma'lumotlar
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 

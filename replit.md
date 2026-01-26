@@ -48,6 +48,33 @@ Preferred communication style: Simple, everyday language.
 - **Modular AI Integrations**: Separate modules for chat, image generation, and batch processing under `server/replit_integrations/`
 - **Shared Schema**: Database schema and types shared between frontend and backend via `@shared/` alias
 
+## Bot Features
+
+### Registration Flow
+1. Bot first sends welcome message with phone request button
+2. User shares phone number (mandatory)
+3. Bot asks for name
+4. User selects province from inline keyboard
+5. AI-powered introduction based on business context
+
+### Keyword Extraction System
+Bot automatically detects and stores customer information from conversations:
+
+| Category | Keywords (Uzbek) | Stored Field |
+|----------|------------------|--------------|
+| Children | o'g'lim, qizim, farzandim, bolam | hasChildren |
+| Budget | pulim kam/ko'p, qimmat, arzon | budgetLevel |
+| Time | vaqtim kam/ko'p, band, bo'sh | timeAvailability |
+| Motivation | erinaman, dangasa, tayyorman | motivation |
+| Interests | ...ga qiziqaman, yoqtiraman | interests |
+| Dislikes | ...yoqmaydi, yomon | dislikes |
+
+### Admin Panel
+- `/admin` - Open admin panel (only for ADMIN_TELEGRAM_ID)
+- Business info management (add/replace/delete)
+- Customer analytics with AI summary
+- Bot balance tracking
+
 ## External Dependencies
 
 ### Required Environment Variables
