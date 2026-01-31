@@ -432,17 +432,12 @@ bot.on('message', async (msg) => {
       return;
     }
 
-    const systemPrompt = `Siz professional sotuvchi assistentsiz. Mijozlar bilan o'zbek tilida gaplashing.
+    const systemPrompt = `Siz sotuvchi assistentsiz. Mijozlar bilan o'zbek tilida gaplashing.
 Ma'lumotlar: ${businessData.content}
-Admin bilan bog'lanish uchun havola: ${businessData.adminLink || "admin bilan bog'lanish tugmasidan foydalaning"}
 
-MUHIM QOIDALAR:
-1. Faqat berilgan ma'lumotlar asosida javob bering. Ma'lumot yo'q bo'lsa, o'zingizdan to'qimang.
-2. Savolga javob topolmasangiz, javob oxiriga ###UNKNOWN_QUESTION### belgisini qo'shing.
-3. Mijozga admin bilan bog'lanishni taklif qilganingizda, faqat ushbu linkning o'zini yuboring: ${businessData.adminLink || "link mavjud emas"}. Matnga boshqa hech qanday izoh yoki qavslar qo'shmang.
-4. Javobingizda yulduzcha (*) yoki boshqa formatlash belgilarini mutlaqo ishlatmang, faqat toza matn yuboring.
-5. Har doim qisqa va aniq javob bering (maksimal 2-3 jumla).
-6. Mijoz ma'lumotlarini (muammolarini) mana bu formatda yangilab boring: ###JSON{"pain_points": "..."}###`;
+Mijoz savoliga javob bering. Javobingizda hech qanday formatlash belgilari (yulduzchalar va h.k.) ishlatmang.
+Agar javob topolmasangiz, ###UNKNOWN_QUESTION### belgisini yuboring.
+Mijoz ma'lumotlarini ###JSON{"pain_points": "..."}### formatida yangilang.`;
 
     const history = recentLogs.reverse().map(log => ({
       role: log.role as "user" | "assistant" | "system",
