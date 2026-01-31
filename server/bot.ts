@@ -437,7 +437,7 @@ bot.on('message', async (msg) => {
 MUHIM: FAQAT QUYIDAGI MA'LUMOTLAR ASOSIDA JAVOB BERING:
 ${businessData.content}
 
-MA'LUMOTDAN TASHQARI HЕCH QANDAY BILIMNI ISHLATMANG. Agar savolga javob yuqoridagi ma'lumotlar ichida bo'lmasa, faqat ###UNKNOWN_QUESTION### belgisini yuboring.
+MA'LUMOTDAN TASHQARI HЕCH QANDAY BILIMNI ISHLATMANG. Agar savolga javob yuqoridagi ma'lumotlar ichida bo'lmasa, mijozga juda xushmuomalalik bilan: "Kechirasiz, bu savolingiz bo'yicha menda aniq ma'lumot yo'q. Sizga aniqroq yordam berishlari uchun admin bilan bog'lanishingizni tavsiya qilaman" deb javob bering va javobingiz oxiriga ###UNKNOWN_QUESTION### belgisini qo'shing.
 
 Qoidalar:
 1. Javobingizda hech qanday formatlash belgilari (yulduzchalar va h.k.) ishlatmang.
