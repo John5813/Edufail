@@ -572,6 +572,11 @@ bot.on('callback_query', async (query) => {
     registrationState.set(chatId, 'province');
     
     await bot.answerCallbackQuery(query.id);
+    // Remove the gender selection buttons from the previous message
+    await bot.editMessageReplyMarkup({ inline_keyboard: [] }, { 
+      chat_id: chatId, 
+      message_id: query.message!.message_id 
+    });
     
     const inline_keyboard = [];
     for (let i = 0; i < UZBEKISTAN_PROVINCES.length; i += 2) {
@@ -600,6 +605,11 @@ bot.on('callback_query', async (query) => {
     const context = businessData ? businessData.content : "";
     
     await bot.answerCallbackQuery(query.id);
+    // Remove the province selection buttons from the previous message
+    await bot.editMessageReplyMarkup({ inline_keyboard: [] }, { 
+      chat_id: chatId, 
+      message_id: query.message!.message_id 
+    });
     
     // AI based introduction - bot introduces itself based on business info
     const genderText = customer?.gender === 'erkak' ? 'aka' : 'opa';
