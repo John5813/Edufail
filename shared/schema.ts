@@ -20,6 +20,7 @@ export const customerData = pgTable("customer_data", {
   id: serial("id").primaryKey(),
   chatId: text("chat_id").notNull().unique(),
   name: text("name"),
+  gender: text("gender"), // "erkak" yoki "ayol"
   location: text("location"),
   phone: text("phone"),
   province: text("province"),

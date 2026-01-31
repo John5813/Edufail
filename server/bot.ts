@@ -20,7 +20,7 @@ const bot = new TelegramBot(token, { polling: true });
 const adminModes = new Map<number, boolean>();
 const awaitingBusinessInfo = new Map<number, 'append' | 'replace' | null>();
 const awaitingTopUp = new Map<number, boolean>();
-const registrationState = new Map<number, 'phone' | 'name' | 'province'>();
+const registrationState = new Map<number, 'phone' | 'name' | 'gender' | 'province'>();
 
 interface ExtractedKeywords {
   hasChildren?: string;
@@ -153,13 +153,13 @@ bot.on('message', async (msg) => {
   // Handle Start / Registration
   if (text === '/start' && !isAdmin) {
     const existing = await storage.getCustomerData(chatId.toString());
-    if (existing?.phone && existing?.name && existing?.province) {
+    if (existing?.phone && existing?.name && existing?.gender && existing?.province) {
       await bot.sendMessage(chatId, `Xush kelibsiz, ${existing.name}! Sizga qanday yordam bera olaman?`);
       return;
     }
     
     registrationState.set(chatId, 'phone');
-    await bot.sendMessage(chatId, "Xush kelibsiz! Botdan foydalanish uchun ro'yxatdan o'ting.\nTelefon raqamingizni yuboring:", {
+    await bot.sendMessage(chatId, "Assalomu alaykum! Botdan foydalanish uchun ro'yxatdan o'ting.\n\nTelefon raqamingizni yuboring:", {
       reply_markup: {
         keyboard: [[{ text: "📞 Telefon raqamni yuborish", request_contact: true }]],
         resize_keyboard: true,
@@ -172,21 +172,17 @@ bot.on('message', async (msg) => {
   // Registration Flow: Name
   if (registrationState.get(chatId) === 'name' && !isAdmin) {
     await storage.updateCustomerData(chatId.toString(), { name: text });
-    registrationState.set(chatId, 'province');
+    registrationState.set(chatId, 'gender');
     
-    const inline_keyboard = [];
-    for (let i = 0; i < UZBEKISTAN_PROVINCES.length; i += 2) {
-      const row = [
-        { text: UZBEKISTAN_PROVINCES[i], callback_data: `prov_${UZBEKISTAN_PROVINCES[i]}` }
-      ];
-      if (UZBEKISTAN_PROVINCES[i+1]) {
-        row.push({ text: UZBEKISTAN_PROVINCES[i+1], callback_data: `prov_${UZBEKISTAN_PROVINCES[i+1]}` });
+    await bot.sendMessage(chatId, "Jinsizni tanlang:", {
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: "👨 Erkak", callback_data: "gender_erkak" },
+            { text: "👩 Ayol", callback_data: "gender_ayol" }
+          ]
+        ]
       }
-      inline_keyboard.push(row);
-    }
-
-    await bot.sendMessage(chatId, "Qaysi viloyatdansiz?", {
-      reply_markup: { inline_keyboard }
     });
     return;
   }
@@ -520,6 +516,31 @@ bot.on('callback_query', async (query) => {
     return;
   }
 
+  // Gender selection callback
+  if (data.startsWith('gender_')) {
+    const gender = data === 'gender_erkak' ? 'erkak' : 'ayol';
+    await storage.updateCustomerData(chatId.toString(), { gender });
+    registrationState.set(chatId, 'province');
+    
+    await bot.answerCallbackQuery(query.id);
+    
+    const inline_keyboard = [];
+    for (let i = 0; i < UZBEKISTAN_PROVINCES.length; i += 2) {
+      const row = [
+        { text: UZBEKISTAN_PROVINCES[i], callback_data: `prov_${UZBEKISTAN_PROVINCES[i]}` }
+      ];
+      if (UZBEKISTAN_PROVINCES[i+1]) {
+        row.push({ text: UZBEKISTAN_PROVINCES[i+1], callback_data: `prov_${UZBEKISTAN_PROVINCES[i+1]}` });
+      }
+      inline_keyboard.push(row);
+    }
+
+    await bot.sendMessage(chatId, "Qaysi viloyatdansiz?", {
+      reply_markup: { inline_keyboard }
+    });
+    return;
+  }
+
   if (data.startsWith('prov_')) {
     const province = (query.data as string).replace('prov_', '');
     await storage.updateCustomerData(chatId.toString(), { province });
@@ -531,21 +552,31 @@ bot.on('callback_query', async (query) => {
     
     await bot.answerCallbackQuery(query.id);
     
-    // AI based introduction
+    // AI based introduction - bot introduces itself based on business info
+    const genderText = customer?.gender === 'erkak' ? 'aka' : 'opa';
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
         { 
           role: "system", 
-          content: `Siz professional sotuvchisiz. Biznes ma'lumotlari: "${context}". 
-          Mijoz hozirgina ro'yxatdan o'tdi. Ismi: ${customer?.name}, Viloyati: ${customer?.province}.
-          Vazifangiz: O'zingizni va kompaniyani biznes ma'lumotlaridan kelib chiqib tanishtiring va yordam taklif qiling.
-          Juda qisqa va muloyim bo'ling.` 
+          content: `Siz professional sotuvchi yordamchisisiz. Biznes ma'lumotlari: "${context}". 
+          Mijoz hozirgina ro'yxatdan o'tdi. 
+          Ismi: ${customer?.name}
+          Jinsi: ${customer?.gender} (${genderText} deb murojaat qiling)
+          Viloyati: ${customer?.province}
+          
+          Vazifangiz: 
+          1. O'zingizni va kompaniyani biznes ma'lumotlaridan kelib chiqib qisqacha tanishtiring
+          2. Kompaniya nima bilan shug'ullanishini tushuntiring
+          3. Mijozga qanday yordam bera olishingizni ayting
+          
+          Juda muloyim va samimiy bo'ling. Mijozning ismini va ${genderText} so'zini ishlatib murojaat qiling.
+          Maksimal 4-5 ta qisqa jumla bilan javob bering.` 
         }
       ],
     });
     
-    const intro = response.choices[0]?.message?.content || `Rahmat, ${customer?.name}! Ro'yxatdan muvaffaqiyatli o'tdingiz. Sizga qanday yordam bera olaman?`;
+    const intro = response.choices[0]?.message?.content || `Rahmat, ${customer?.name} ${genderText}! Ro'yxatdan muvaffaqiyatli o'tdingiz. Sizga qanday yordam bera olaman?`;
     await bot.sendMessage(chatId, intro);
   }
 });
