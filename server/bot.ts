@@ -479,7 +479,8 @@ bot.on('message', async (msg) => {
     // Clean up all flags for the user
     reply = reply.replace(/###JSON.*?###/g, "")
                  .replace(/###UNKNOWN_QUESTION###/g, "")
-                 .replace(/\[admin bilan bog‘laning\]\(.*?\)/g, "")
+                 .replace(/\[.*?\]\(.*?\)/g, "") // Remove ALL markdown links
+                 .replace(/https?:\/\/\S+/g, "") // Remove ALL raw URLs
                  .replace(/\*/g, "")
                  .trim();
 
