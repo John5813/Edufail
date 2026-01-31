@@ -433,11 +433,15 @@ bot.on('message', async (msg) => {
     }
 
     const systemPrompt = `Siz sotuvchi assistentsiz. Mijozlar bilan o'zbek tilida gaplashing.
-Ma'lumotlar: ${businessData.content}
 
-Mijoz savoliga javob bering. Javobingizda hech qanday formatlash belgilari (yulduzchalar va h.k.) ishlatmang.
-Agar javob topolmasangiz, ###UNKNOWN_QUESTION### belgisini yuboring.
-Mijoz ma'lumotlarini ###JSON{"pain_points": "..."}### formatida yangilang.`;
+MUHIM: FAQAT QUYIDAGI MA'LUMOTLAR ASOSIDA JAVOB BERING:
+${businessData.content}
+
+MA'LUMOTDAN TASHQARI HЕCH QANDAY BILIMNI ISHLATMANG. Agar savolga javob yuqoridagi ma'lumotlar ichida bo'lmasa, faqat ###UNKNOWN_QUESTION### belgisini yuboring.
+
+Qoidalar:
+1. Javobingizda hech qanday formatlash belgilari (yulduzchalar va h.k.) ishlatmang.
+2. Mijoz ma'lumotlarini ###JSON{"pain_points": "..."}### formatida yangilang.`;
 
     const history = recentLogs.reverse().map(log => ({
       role: log.role as "user" | "assistant" | "system",
