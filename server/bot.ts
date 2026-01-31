@@ -370,8 +370,8 @@ bot.on('message', async (msg) => {
       const existingInfo = await storage.getBusinessInfo();
       const newContent = existingInfo ? `${existingInfo.content}\n${text}` : text;
       await storage.updateBusinessInfo(newContent);
-      awaitingBusinessInfo.set(chatId, 'admin_link');
-      await bot.sendMessage(chatId, "Ma'lumot qo'shildi. Endi mijozlar bog'lanishi uchun admin linkini yuboring (masalan: https://t.me/admin_username):");
+      awaitingBusinessInfo.delete(chatId);
+      await bot.sendMessage(chatId, "Ma'lumot qo'shildi! ✅");
     } else if (currentAwaitingMode === 'replace') {
       await storage.updateBusinessInfo(text);
       awaitingBusinessInfo.set(chatId, 'admin_link');
