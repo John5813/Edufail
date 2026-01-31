@@ -13,6 +13,8 @@ export const chatLogs = pgTable("chat_logs", {
 export const businessInfo = pgTable("business_info", {
   id: serial("id").primaryKey(),
   content: text("content").notNull(),
+  adminLink: text("admin_link"),
+  channelLink: text("channel_link"),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 

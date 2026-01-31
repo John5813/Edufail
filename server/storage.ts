@@ -6,6 +6,8 @@ export interface IStorage {
   createChatLog(log: InsertChatLog): Promise<ChatLog>;
   getBusinessInfo(): Promise<BusinessInfo | undefined>;
   updateBusinessInfo(content: string): Promise<BusinessInfo>;
+  updateAdminLink(link: string): Promise<void>;
+  updateChannelLink(link: string): Promise<void>;
   getCustomerData(chatId: string): Promise<CustomerData | undefined>;
   updateCustomerData(chatId: string, data: Partial<InsertCustomerData>): Promise<CustomerData>;
   getAllCustomerData(): Promise<CustomerData[]>;
@@ -31,10 +33,24 @@ export class DatabaseStorage implements IStorage {
   async updateBusinessInfo(content: string): Promise<BusinessInfo> {
     if (!content || content.trim() === "") {
       await this.clearAllBusinessInfo();
-      return { id: 0, content: "", updatedAt: new Date() };
+      return { id: 0, content: "", adminLink: null, channelLink: null, updatedAt: new Date() };
     }
     const [inserted] = await db.insert(businessInfo).values({ content }).returning();
     return inserted;
+  }
+
+  async updateAdminLink(adminLink: string): Promise<void> {
+    const last = await this.getBusinessInfo();
+    if (last) {
+      await db.update(businessInfo).set({ adminLink }).where(eq(businessInfo.id, last.id));
+    }
+  }
+
+  async updateChannelLink(channelLink: string): Promise<void> {
+    const last = await this.getBusinessInfo();
+    if (last) {
+      await db.update(businessInfo).set({ channelLink }).where(eq(businessInfo.id, last.id));
+    }
   }
 
   async clearAllBusinessInfo(): Promise<void> {

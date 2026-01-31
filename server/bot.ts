@@ -22,7 +22,7 @@ const openai = new OpenAI({
 const bot = new TelegramBot(token, { polling: true });
 
 const adminModes = new Map<number, boolean>();
-const awaitingBusinessInfo = new Map<number, 'append' | 'replace' | null>();
+const awaitingBusinessInfo = new Map<number, 'append' | 'replace' | 'admin_link' | 'channel_link' | null>();
 const awaitingTopUp = new Map<number, boolean>();
 const registrationState = new Map<number, 'phone' | 'name' | 'gender' | 'province'>();
 
@@ -370,12 +370,21 @@ bot.on('message', async (msg) => {
       const existingInfo = await storage.getBusinessInfo();
       const newContent = existingInfo ? `${existingInfo.content}\n${text}` : text;
       await storage.updateBusinessInfo(newContent);
-      await bot.sendMessage(chatId, "Ma'lumot qo'shildi.");
-    } else {
+      awaitingBusinessInfo.set(chatId, 'admin_link');
+      await bot.sendMessage(chatId, "Ma'lumot qo'shildi. Endi mijozlar bog'lanishi uchun admin linkini yuboring (masalan: https://t.me/admin_username):");
+    } else if (currentAwaitingMode === 'replace') {
       await storage.updateBusinessInfo(text);
-      await bot.sendMessage(chatId, "Ma'lumot yangilandi.");
+      awaitingBusinessInfo.set(chatId, 'admin_link');
+      await bot.sendMessage(chatId, "Ma'lumot yangilandi. Endi mijozlar bog'lanishi uchun admin linkini yuboring (masalan: https://t.me/admin_username):");
+    } else if (currentAwaitingMode === 'admin_link') {
+      await storage.updateAdminLink(text);
+      awaitingBusinessInfo.set(chatId, 'channel_link');
+      await bot.sendMessage(chatId, "Admin linki saqlandi. Endi kanal linkini yuboring (masalan: https://t.me/channel_name):");
+    } else if (currentAwaitingMode === 'channel_link') {
+      await storage.updateChannelLink(text);
+      awaitingBusinessInfo.delete(chatId);
+      await bot.sendMessage(chatId, "Barcha ma'lumotlar saqlandi! ✅");
     }
-    awaitingBusinessInfo.delete(chatId);
     return;
   }
 
@@ -468,7 +477,21 @@ bot.on('message', async (msg) => {
     }
 
     // Clean up all flags for the user
-    reply = reply.replace(/###JSON.*?###/g, "").replace(/###UNKNOWN_QUESTION###/g, "").trim();
+    reply = reply.replace(/###JSON.*?###/g, "").replace(/###UNKNOWN_QUESTION###/g, "").replace(/\*/g, "").trim();
+
+    const replyOptions: any = {};
+    if (isUnknown || reply.toLowerCase().includes("admin") || reply.toLowerCase().includes("bog'lanish")) {
+      const inline_keyboard = [];
+      if (businessData.adminLink) {
+        inline_keyboard.push([{ text: "👨‍💻 Admin bilan bog'lanish", url: businessData.adminLink }]);
+      }
+      if (businessData.channelLink) {
+        inline_keyboard.push([{ text: "📢 Kanalimizga a'zo bo'lish", url: businessData.channelLink }]);
+      }
+      if (inline_keyboard.length > 0) {
+        replyOptions.reply_markup = { inline_keyboard };
+      }
+    }
 
     if (isUnknown) {
       const customer = await storage.getCustomerData(chatId.toString());
@@ -486,7 +509,7 @@ bot.on('message', async (msg) => {
       await bot.sendMessage(adminId!, adminMsg, opts);
     }
 
-    await bot.sendMessage(chatId, reply);
+    await bot.sendMessage(chatId, reply, replyOptions);
     await storage.createChatLog({ chatId: chatId.toString(), role: 'assistant', content: reply });
 
   } catch (error) {
