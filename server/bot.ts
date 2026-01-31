@@ -432,8 +432,6 @@ bot.on('message', async (msg) => {
       return;
     }
 
-    const context = businessData.content;
-    
     const history = recentLogs.reverse().map(log => ({
       role: log.role as "user" | "assistant" | "system",
       content: log.content
@@ -444,17 +442,7 @@ bot.on('message', async (msg) => {
       messages: [
         { 
           role: "system", 
-          content: `Siz professional sotuvchisiz. Faqat ushbu biznes doirasida juda qisqa va aniq gapiring: "${context}". 
-          Mijoz ma'lumotlari: Ismi: ${customerData?.name || "noma'lum"}, Viloyat: ${customerData?.province || "noma'lum"}.
-          Vazifangiz: Mijozga yordam berish va uni nima qiynayotganini (muammosini) aniqlash.
-          Mijozga doimo ismini qo'shib, xushmuomalalik bilan murojaat qiling.
-          Oldingi suhbat mazmunini (oxirgi 20 ta suhbat) hisobga oling va mantiqiy davom ettiring.
-          Har doim qisqa javob bering (maksimal 2-3 jumla).
-          Linklar yoki manzillarni chiroyli va tartib bilan bering (masalan: [nomi](link)).
-          Javobingiz oxirida JSON formatida (agar yangi muammo aniqlansa) mana bunday belgi bilan ma'lumotni qaytaring: ###JSON{"pain_points": "..."}###.
-          MUHIM: Agar mijoz savoliga javob berishga aniq ma'lumot yetarli bo'lmasa, javobingiz oxiriga ###UNKNOWN_QUESTION### flagini qo'shing va mijozga admin bilan bog'lanishni maslahat bering.
-          MUHIM: Javobingiz ichida ###JSON...### yoki ###UNKNOWN_QUESTION### blokini mijoz ko'rmasligi kerak, u faqat ma'lumot saqlash uchun.
-          Agar savol biznesdan yoki suhbat mavzusidan butunlay chetda bo'lsa, mijozga juda muloyimlik bilan mavzuga qaytishni iltimos qiling (masalan: "Keling, vaqtingizni qadrlagan holda asosiy maqsadimizga qaytaylik").` 
+          content: systemPrompt
         },
         ...history,
         { role: "user", content: text }
