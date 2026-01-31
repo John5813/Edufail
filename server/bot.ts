@@ -477,7 +477,11 @@ bot.on('message', async (msg) => {
     }
 
     // Clean up all flags for the user
-    reply = reply.replace(/###JSON.*?###/g, "").replace(/###UNKNOWN_QUESTION###/g, "").replace(/\*/g, "").trim();
+    reply = reply.replace(/###JSON.*?###/g, "")
+                 .replace(/###UNKNOWN_QUESTION###/g, "")
+                 .replace(/\[admin bilan bog‘laning\]\(.*?\)/g, "")
+                 .replace(/\*/g, "")
+                 .trim();
 
     const replyOptions: any = {};
     if (isUnknown || reply.toLowerCase().includes("admin") || reply.toLowerCase().includes("bog'lanish")) {
