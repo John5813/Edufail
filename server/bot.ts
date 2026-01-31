@@ -1,6 +1,10 @@
 import TelegramBot from 'node-telegram-bot-api';
 import OpenAI from 'openai';
 import { storage } from './storage';
+import * as XLSX from 'xlsx';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { writeFile, unlink } from 'fs/promises';
 
 const token = process.env.TELEGRAM_TOKEN;
 const adminId = process.env.ADMIN_TELEGRAM_ID;
@@ -208,7 +212,8 @@ bot.on('message', async (msg) => {
         reply_markup: {
           keyboard: [
             [{ text: "📝 Ma'lumot kiritish" }, { text: "📊 Mijozlar tahlili" }],
-            [{ text: "💳 Bot hisobi" }, { text: "👤 Foydalanuvchi rejimi" }]
+            [{ text: "👥 Mijozlar ma'lumoti" }, { text: "💳 Bot hisobi" }],
+            [{ text: "👤 Foydalanuvchi rejimi" }]
           ],
           resize_keyboard: true
         }
@@ -229,7 +234,51 @@ bot.on('message', async (msg) => {
     return;
   }
 
-  // Admin Balance
+  if (text === "👥 Mijozlar ma'lumoti" && isAdmin) {
+    try {
+      const allCustomers = await storage.getAllCustomerData();
+      if (allCustomers.length === 0) {
+        await bot.sendMessage(chatId, "Hozircha mijozlar ma'lumotlari mavjud emas.");
+        return;
+      }
+
+      // Prepare data for Excel
+      const data = allCustomers.map(c => ({
+        "ID": c.id,
+        "Chat ID": c.chatId,
+        "Ism": c.name || "",
+        "Tel": c.phone || "",
+        "Jins": c.gender || "",
+        "Viloyat": c.province || "",
+        "Muammolar": c.painPoints || "",
+        "Qisqacha": c.summary || "",
+        "Bolalar": c.hasChildren || "",
+        "Byudjet": c.budgetLevel || "",
+        "Vaqt": c.timeAvailability || "",
+        "Motivatsiya": c.motivation || "",
+        "Qiziqishlar": c.interests || "",
+        "Yoqmaydi": c.dislikes || "",
+        "Qo'shimcha": c.extractedInfo || "",
+        "Sana": c.updatedAt?.toLocaleString() || ""
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Mijozlar");
+
+      const filePath = join(tmpdir(), `mijozlar_${Date.now()}.xlsx`);
+      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      await writeFile(filePath, buffer);
+
+      await bot.sendDocument(chatId, filePath, { caption: "Barcha mijozlar ro'yxati" });
+      await unlink(filePath);
+    } catch (e) {
+      console.error("Excel export error:", e);
+      await bot.sendMessage(chatId, "Excel faylini tayyorlashda xatolik yuz berdi.");
+    }
+    return;
+  }
+
   if (text === "💳 Bot hisobi" && isAdmin) {
     const account = await storage.getAdminAccount();
     const opts = {
@@ -578,6 +627,16 @@ bot.on('callback_query', async (query) => {
     
     const intro = response.choices[0]?.message?.content || `Rahmat, ${customer?.name} ${genderText}! Ro'yxatdan muvaffaqiyatli o'tdingiz. Sizga qanday yordam bera olaman?`;
     await bot.sendMessage(chatId, intro);
+
+    // Notify Admin about new customer
+    if (adminId) {
+      const adminNotifyMsg = `🔔 **YANGI MIJOZ RO'YXATDAN O'TDI**\n\n` +
+        `👤 **Ism:** ${customer?.name || "Noma'lum"}\n` +
+        `📞 **Tel:** ${customer?.phone || "Noma'lum"}\n` +
+        `📍 **Viloyat:** ${customer?.province || "Noma'lum"}\n` +
+        `⚧ **Jins:** ${customer?.gender || "Noma'lum"}`;
+      await bot.sendMessage(adminId, adminNotifyMsg, { parse_mode: 'Markdown' });
+    }
   }
 });
 
