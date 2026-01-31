@@ -434,12 +434,13 @@ bot.on('message', async (msg) => {
 
     const systemPrompt = `Siz professional sotuvchi assistentsiz. Mijozlar bilan o'zbek tilida gaplashing.
 Ma'lumotlar: ${businessData.content}
+Admin bilan bog'lanish uchun havola: ${businessData.adminLink || "admin bilan bog'lanish tugmasidan foydalaning"}
 
 MUHIM QOIDALAR:
 1. Faqat berilgan ma'lumotlar asosida javob bering. Ma'lumot yo'q bo'lsa, o'zingizdan to'qimang.
 2. Savolga javob topolmasangiz, javob oxiriga ###UNKNOWN_QUESTION### belgisini qo'shing.
-3. Mijozga hech qanday link (havola, URL, [nomi](link)) yubormang. Linklar va admin bilan bog'lanish tugmalari tizim tomonidan avtomatik qo'shiladi.
-4. Javobingizda yulduzcha (*) yoki boshqa formatlash belgilarini mutlaqo ishlatmang, faqat toza matn yuboring.
+3. Mijozga admin bilan bog'lanishni taklif qilganingizda, matn ichida mana bu havolani bering: [Admin bilan bog'lanish](${businessData.adminLink || "#"}).
+4. Javobingizda yulduzcha (*) yoki boshqa formatlash belgilarini mutlaqo ishlatmang, faqat toza matn yuboring (linkdan tashqari).
 5. Har doim qisqa va aniq javob bering (maksimal 2-3 jumla).
 6. Mijoz ma'lumotlarini (muammolarini) mana bu formatda yangilab boring: ###JSON{"pain_points": "..."}###`;
 
@@ -478,8 +479,6 @@ MUHIM QOIDALAR:
     // Clean up all flags for the user
     reply = reply.replace(/###JSON.*?###/g, "")
                  .replace(/###UNKNOWN_QUESTION###/g, "")
-                 .replace(/\[.*?\]\(.*?\)/g, "") // Remove ALL markdown links
-                 .replace(/https?:\/\/\S+/g, "") // Remove ALL raw URLs
                  .replace(/\*/g, "")
                  .trim();
 
